@@ -11,7 +11,7 @@ MangaT is in product definition and architecture planning. This repository conta
 | Task | State |
 | --- | --- |
 | DOCS-001 — consolidate discussion | Complete: 22 Markdown documents, reviewed requirements/proposals, local documentation validation passed |
-| REPO-001 — Git/GitHub bootstrap | Local Git initialized; public repository created: [TaiThanDen/MangaT](https://github.com/TaiThanDen/MangaT) |
+| REPO-001 — Git/GitHub bootstrap | Complete: local Git and public [TaiThanDen/MangaT](https://github.com/TaiThanDen/MangaT), main published and verified through GitHub API |
 
 ## Captured priorities
 
@@ -36,5 +36,7 @@ SPIKE-001: evaluate the starter by opening a supported source surface, importing
 Documentation checks validate local links, basic formatting and public artifact structure. They do not verify live MangaDex integration, OCR quality, typography, translation accuracy or application performance.
 
 Bootstrap review: 26 public files; local Markdown targets and formatting passed; checker Python syntax passed; intended public files contain no detected token/private-key/private-host-path markers. Ignore rules cover local agent/cloud state, credentials, libraries, models and generated databases. This targeted publication review is not a comprehensive security audit.
+
+The initial documentation baseline commit `1860f62` was verified remotely with all 26 files. This status update records that verification; subsequent commits may update the documents independently.
 
 See [roadmap](ROADMAP.md), [decision register](../decisions/DECISIONS.md), and [evaluation plan](../quality/EVALUATION.md).
