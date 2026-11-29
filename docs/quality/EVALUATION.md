@@ -1,6 +1,6 @@
 # Evaluation and release evidence
 
-Status: evaluation plan with one small textual diagnostic. No release benchmark has been run.
+Status: evaluation plan with a textual diagnostic and a one-page Qt pilot. No release benchmark has been run.
 
 ## Principles
 
@@ -41,6 +41,12 @@ Gemini 2.5 Flash-Lite translated six source OCR turns from one English chapter i
 Earlier examples moved the speaker's first-person and honorific forms toward the held-out edition in one conversation direction. The reverse address direction still diverged. Some formal wording and literal phrasing also remained different. This result supports testing directional rules separately from style examples. The experiment used text only and did not test OCR accuracy, image lettering, corpus retrieval, quality across chapters, or production costs.
 
 For the next evaluation, freeze a multi-chapter mini-arc of confirmed EN–VI pairings. Compare current source alone, the same input plus approved directional rules and recent context, then the same configuration plus optional distant retrieval. Check coverage, fidelity, speaker-specific address in both directions, term continuity, style fit, actual earlier evidence retrieved, and zero future-chapter leakage. Keep the target edition for scored chapters out of the prompt. Include a no-reference title and a reference edition switch before a production decision.
+
+### Qt continuation pilot
+
+For *Oukoku e Tsuzuku Michi*, the app imported the 31-page English and 29-page Vietnamese releases of chapter 63 and the 38-page English release of chapter 64. The pilot selected two chapter 63 page pairs and, after the quote check was added, produced nine OCR-corroborated examples. The chapter 64 page 6 vision preview ran through the Qt Reader twice with the same Gemini model, once with earlier examples and once with an empty context. Both returned six visible segments. The Vietnamese chapter 64 reference was held out and the page was matched by content to page 5 of that reference.
+
+Both variants conveyed the main dialogue and kept Nonna's spelling. Some phrasing changed with context, but it did not reproduce the held-out forms for Erich and Aegir. The rendered app pipeline also ran for that single page with CPU detection, OCR, Gemini, cleanup and Vietnamese lettering. It saved a PNG. Visual review found readable Vietnamese text inside the bubbles, an English interjection retained, and no obvious clipping on the sample. Initial models had to be downloaded and the worker reported about 116 seconds for the test page. This is first-use evidence only. The test does not establish a whole-chapter runtime, a quality gain from paired context, a complete chapter memory update, or a release benchmark.
 
 ## Measures
 

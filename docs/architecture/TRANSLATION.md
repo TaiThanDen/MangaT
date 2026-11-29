@@ -1,6 +1,6 @@
 # Translation and context pipeline
 
-Status: proposed release pipeline. The local Qt prototype supports chapter translation and reference note extraction. The continuation flow below is pending a product decision.
+Status: proposed release pipeline with a local continuation prototype. The local Qt branch supports paired chapter intake, page-level visual matching, cited reference candidates, earlier-context snapshots and a Gemini chapter-memory queue. Panel-level alignment and release-grade validation remain proposed.
 
 ## End-to-end reader behavior
 
@@ -106,6 +106,8 @@ The desktop owns import, matching and inference. Treat an English source link an
 4. Run the same memory validation and publishing pipeline. Save the alignment and extracted observations by release and asset revision so later runs can reuse them. A confirmed pair from the current chapter may guide that scene's wording, while story facts still obey the scene knowledge boundary. Keep held-out references out of evaluation prompts.
 
 Start the evaluation with a bounded sample of three to five informative matched scene clusters per reference chapter, then add a bounded retry for ambiguous high-value scenes. These are initial test settings. Compare text-only OCR against selective paired images on the same scenes. Record sampled and verified matches, speaker direction, reading errors, omissions, latency and actual input usage. Downloading a chapter locally does not require sending all of its pages to the model.
+
+The branch prototype sends up to three downscaled paired pages. It retains image-only notes as candidates and takes only excerpts corroborated by available local or research OCR into the earlier reference context. An exact excerpt match verifies the quoted words, not speaker attribution or the inferred relationship. Complete rendered Gemini runs queue summary memory. A one-page preview or a partially rendered chapter does not publish a chapter summary.
 
 ## Style and emphasis
 

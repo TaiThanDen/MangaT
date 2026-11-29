@@ -69,7 +69,7 @@ Human approval is explicit and scoped. The editor can inspect unresolved items i
 
 User may add a reference URL/file. Automatic discovery proposes matches and supporting identifiers. Unverified matches do not become confirmed alignment.
 
-**Proposed companion flow.** While reading an English chapter, the user can send it as **Bản cần dịch** and paste or send a second chapter link as **Bản Việt tham chiếu**. The app shows both release identities and groups, downloads supported releases locally and attempts to match their pages or scenes. The translation can continue with available source and earlier approved context when the reference is missing, inaccessible or uncertain. See the [matching and memory design](../architecture/TRANSLATION.md#paired-english-and-vietnamese-releases).
+**Implemented prototype.** The companion popup and library accept an English chapter link and a Vietnamese reference link. This path matches MangaDex work and numeric chapter identity before downloading the releases locally. In Reader, the user can request up to three automatic page comparisons or select matching page numbers. **Dịch thử trang · Gemini** displays a bilingual text result for the current page. The normal **Dịch chương** path still handles lettering. Panel-level alignment, split chapter mappings and automatic reference edition switching remain proposed. See the [matching and memory design](../architecture/TRANSLATION.md#paired-english-and-vietnamese-releases).
 
 Reader can continue while background discovery runs. If original-language evidence is found, the source policy and confidence are updated only for the verified aligned scope, with provenance retained.
 
