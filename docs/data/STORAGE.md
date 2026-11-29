@@ -43,6 +43,12 @@ Store embedding configuration and canonical content revision. Same vector dimens
 
 Canonical SQL save precedes a retryable/idempotent index update. Keep one clear index owner in the initial process model. Failure to embed does not erase saved text or falsely mark a translation unsaved.
 
+### Observed research vector store
+
+A read-only inspection found a separate SQLite research store with 3,167 works, 6,619 chapter releases, 689,611 OCR dialogue turns and 594,598 stored vector row IDs. The vector table declares 512 float dimensions, and all stored vector IDs map in both directions to the vector metadata table. Its build notebook specifies Qwen3-Embedding-0.6B, slicing to 512 dimensions and then L2 normalizing. No segment alignment table was present in the inspected schema. Research chapter labels and OCR are candidates and do not establish bilingual equivalence or per-speaker rules.
+
+Keep the research store separate from the app library. A proposed read-only adapter can resolve canonical work and release IDs, filter by target language, selected edition, earlier chapter and evidence eligibility, and return original OCR text plus stable evidence IDs. Exact rule and glossary lookups come from project SQLite. An optional embedding query ranks distant candidates after the scope is enforced. Verify the build configuration and retrieval recall before relying on it, and use only matching query encoding, dimensions and normalization. Unavailable drives or incompatible indexes fall back to local structured memory and current source. This inspection did not wire the research store into the product or measure retrieval quality.
+
 ## Media layers and cache
 
 Keep immutable source assets separate from derived cleanup/text/render layers. Use content hashes and manifests; do not rely only on expiring source URLs. Deduplicate only when provenance is retained.

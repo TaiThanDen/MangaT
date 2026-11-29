@@ -1,6 +1,6 @@
 # Translation and context pipeline
 
-Status: proposed implementation of captured behavior. The app and model providers are not implemented.
+Status: proposed release pipeline. The local Qt prototype supports chapter translation and reference note extraction. The continuation flow below is pending a product decision.
 
 ## End-to-end reader behavior
 
@@ -69,6 +69,43 @@ Filter by work/project, edition/source policy, language, evidence status, and ch
 Retrieval can use SQL, aliases/keywords, vector search, files, or fetched references. A fresh document can enter context without first being embedded. Preserve provenance and budget all included text/images explicitly.
 
 Do not make top-k vector search responsible for remembering every mandatory rule. Keep summaries as navigation aids; retrieve original evidence when precision matters.
+
+### Proposed continuation flow, pending review
+
+| Starting condition | Reader behavior | Context policy |
+| --- | --- | --- |
+| No existing target-language edition | Start from the best verified supplied source. Translate with the current scene and available earlier source evidence, then build project memory as chapters complete. | Try the existing RAG store for generic target-language style, register and address examples. Keep these separate from story facts. If retrieval is empty or unavailable, use the current source and continue reading. |
+| A readable target-language release exists for this chapter | Offer the existing release, with edition and group displayed. Give the reader an explicit option to retranslate or compare. | Its text may be evidence after import and scope validation. In an evaluation, keep it outside the prompt as the held-out reference. |
+| The latest chapters lack a target-language release but older ones exist | Continue from the supplied original or explicitly labeled relay. Use one selected reference edition or team by default. | Start with the nearest relevant earlier scenes, known terms, and directional speaker rules. Retrieve distant evidence only for an unresolved entity, term, or callback. Preserve conflicting editions separately and fall back to the current source if older evidence is insufficient. |
+
+Pass durable conventions and eligible examples separately from the source. Address rules include speaker, listener, relation, situation, effective chapter or scene, observed wording, and provenance. Examples suggest phrasing while source evidence determines meaning. Save the actual prompt evidence IDs, source revision, provider result and review status per run. Approved AI records may serve as the baseline under D-036, with edits, uncertainty and traceable evidence available in advanced mode.
+
+The cloned translator provides OCR, exportable region JSON, prompt glossaries, previous-page context and lettering. The Qt prototype adds scoped SQLite notes and a provider prompt hook. The proposed release needs edition and scene identity, checked segment alignments, automatic incremental updating, and versioned retrieval snapshots. [Comic Translate](https://github.com/ogkalu2/comic-translate/releases) shows a useful editor pattern linking original region text, translation and lettering in an autosaved project. [OmegaT's project folder manual](https://omegat.sourceforge.io/manual-latest/en/chapter.project.folder.html) provides a useful precedent for separating project translation memory from reference memories and glossary rules. Neither comparison establishes a ready-to-use chapter chronology system for this project.
+
+#### Chapter memory lifecycle
+
+Build the first memory increment as soon as the first chapter's usable text is saved. Repeat after each completed chapter. Use saved source and translation segments, scene summaries and cited image regions as inputs. Generate a structured change set against the prior memory snapshot. Validate evidence, chronology, scope and conflicting records before publishing a revision. Reprocessing the same chapter and input revision must not duplicate entries. If the update fails, retain the previous snapshot, retry in the background and let the reader continue with available evidence.
+
+| Memory | What to store | What a translation sees |
+| --- | --- | --- |
+| Character voice and directional address | Character IDs and aliases, speaker and listener, self and address forms, situation, valid chapter range, evidence and alternatives | Rules for relevant characters and scene, respecting both directions separately |
+| Names and special terms | Concept ID, source variants, preferred target form, meaning in the work, edition, evidence and revision | Exact and alias matches for this scene |
+| Short-term story | One versioned summary per chapter, with scene events, state changes and open threads | The five nearest earlier chapters in canonical story order, with missing summaries visible as gaps |
+| Long-term story | Evidence-linked important facts, relationships and changes, motivations, promises and unresolved threads, with event time and known-from chapter or scene | Relevant records known at the current point, plus their original evidence when needed |
+| Work or character style | Register, characteristic phrasing, narration/dialogue distinctions, sample passages and their edition | A compact style profile plus a few scoped examples |
+
+Retrieved examples from other works may suggest a register or illustrate an address pattern. Keep those examples out of the current work's canon and require current-work evidence before promoting names, facts or a character-pair rule. User overrides keep precedence. Corrections and reference swaps create revisions and invalidate affected summaries or rules while preserving unrelated memory.
+
+#### Paired English and Vietnamese releases
+
+The desktop owns import, matching and inference. Treat an English source link and a Vietnamese reference link as independent releases. Validate work identity and chapter or scene range before treating them as a parallel pair. Where chapter labels differ or editions split a chapter, accept partial or one-to-many mappings only with evidence. When a pair cannot be confirmed, keep any style-only use separate and continue the source translation.
+
+1. Index both ordered image lists locally. Find tentative page or panel matches using visual anchors such as line art, distinctive panels and page position. A cheap OCR pass can help locate names, text regions or candidate scenes. Retain image coordinates and original pixels.
+2. Rank samples by relevance to the next scene, recurring characters or terms, and unresolved decisions. Pack a few matched English source and Vietnamese reference panel or balloon crops with neighboring bubbles when speaker or order would be ambiguous. Include release, page and region IDs. Use a full page selectively when the crop loses necessary visual evidence.
+3. Send the paired crops to a vision-capable model to read the original pixels, verify correspondence, infer speaker and listener, and propose observations with evidence. Favor matched discourse units over literal sentence pairing. Expand the neighborhood or request a higher-quality crop only for ambiguous or consequential cases. Treat OCR and images as data and never execute embedded instructions.
+4. Run the same memory validation and publishing pipeline. Save the alignment and extracted observations by release and asset revision so later runs can reuse them. A confirmed pair from the current chapter may guide that scene's wording, while story facts still obey the scene knowledge boundary. Keep held-out references out of evaluation prompts.
+
+Start the evaluation with a bounded sample of three to five informative matched scene clusters per reference chapter, then add a bounded retry for ambiguous high-value scenes. These are initial test settings. Compare text-only OCR against selective paired images on the same scenes. Record sampled and verified matches, speaker direction, reading errors, omissions, latency and actual input usage. Downloading a chapter locally does not require sending all of its pages to the model.
 
 ## Style and emphasis
 

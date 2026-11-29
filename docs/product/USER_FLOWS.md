@@ -29,6 +29,16 @@ The source browser and managed reader share the center area but are different su
 
 Metadata and source adapters are not universal. Unsupported pages offer file import or supported image/region selection. Access/login failures are shown honestly. The app does not silently crawl an entire domain.
 
+### MangaDex companion prototype
+
+On Google Chrome for Linux, the unpacked companion offers **Dịch trong MangaT** and **Lưu làm bản tham khảo trong MangaT** on MangaDex title pages, chapter pages, and chapter links. The extension sends the selected release or title ID and available title and cover metadata to the registered local host. From a title page the app loads the release list. From a chapter or chapter link it queues the selected release's images in page order. The library also accepts pasted MangaDex links.
+
+The Qt **Thư viện MangaT** tab groups releases by work, shows cover, source language and scanlation group, and opens downloaded pages from local storage. The reader remembers the last page per release. Selecting a target language and **Dịch chương** uses the configured translator and saves available outputs by release and target language. The reader can switch to the source page while outputs are still missing.
+
+The refreshed Qt reader uses the desktop app's Fluent controls and a collapsible reading panel. It supports single page, vertical strip and horizontal strip, fit controls, direction, page/chapter selectors and a page slider. Left/Right or A/D turn pages according to reading direction, brackets or Ctrl+Left/Right move chapters, Home/End jump within the chapter, and F hides or shows the panel. Chapter navigation prefers the current source language and scanlation group. If the next release needs acquisition it goes through the existing download queue. The panel stores reading preferences locally without changing translation settings.
+
+In **Ngữ cảnh**, add or edit sourced short-term and long-term notes, directional address forms, special terms, and style. Reference releases can run the upstream OCR export and display page text for review. **Rút ngữ cảnh** starts OCR when needed and sends a sample of up to twelve OCR pages to the configured OpenAI or Gemini translator. The app checks the cited text against the OCR and saves accepted suggestions with language, release, page, excerpt, and model. Address, terminology, and style rules are extracted when the reference language matches the target. Supported translation adapters receive eligible project notes by target language and chapter. Chapter-scoped notes must be known before the chapter being translated.
+
 ## File flow
 
 Import images, a folder/CBZ, or text through the appropriate importer. The user supplies enough identity/language information to start, but unknown original-language provenance is allowed. The engine assigns assets and segments stable IDs.
@@ -58,6 +68,8 @@ Human approval is explicit and scoped. The editor can inspect unresolved items i
 ## Other editions and historical translations
 
 User may add a reference URL/file. Automatic discovery proposes matches and supporting identifiers. Unverified matches do not become confirmed alignment.
+
+**Proposed companion flow.** While reading an English chapter, the user can send it as **Bản cần dịch** and paste or send a second chapter link as **Bản Việt tham chiếu**. The app shows both release identities and groups, downloads supported releases locally and attempts to match their pages or scenes. The translation can continue with available source and earlier approved context when the reference is missing, inaccessible or uncertain. See the [matching and memory design](../architecture/TRANSLATION.md#paired-english-and-vietnamese-releases).
 
 Reader can continue while background discovery runs. If original-language evidence is found, the source policy and confidence are updated only for the verified aligned scope, with provenance retained.
 

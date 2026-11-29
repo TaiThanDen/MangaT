@@ -1,6 +1,6 @@
 # Evaluation and release evidence
 
-Status: evaluation plan only. No performance, accuracy, cost, or comparative benchmark has been run.
+Status: evaluation plan with one small textual diagnostic. No release benchmark has been run.
 
 ## Principles
 
@@ -33,6 +33,14 @@ Use synthetic, public-domain, licensed or otherwise explicitly redistributable f
 6. Compare fit/layout approaches without changing translation meaning.
 
 Record prompts, models/versions, parameters, source revisions, image resolutions, costs, retries and context snapshots. Do not compare different source inputs as if they were controlled model results.
+
+### Chapter continuation diagnostic
+
+Gemini 2.5 Flash-Lite translated six source OCR turns from one English chapter in two requests. Both requests used the same English text, speaker hints and generation parameters. The second included four Vietnamese OCR examples from strictly earlier chapters. The Vietnamese OCR for the same evaluation chapter was held back from both requests and compared afterward. Pairings were checked by dialogue meaning rather than matching turn numbers, since the English and Vietnamese editions have different page counts and two selected turns change order.
+
+Earlier examples moved the speaker's first-person and honorific forms toward the held-out edition in one conversation direction. The reverse address direction still diverged. Some formal wording and literal phrasing also remained different. This result supports testing directional rules separately from style examples. The experiment used text only and did not test OCR accuracy, image lettering, corpus retrieval, quality across chapters, or production costs.
+
+For the next evaluation, freeze a multi-chapter mini-arc of confirmed EN–VI pairings. Compare current source alone, the same input plus approved directional rules and recent context, then the same configuration plus optional distant retrieval. Check coverage, fidelity, speaker-specific address in both directions, term continuity, style fit, actual earlier evidence retrieved, and zero future-chapter leakage. Keep the target edition for scored chapters out of the prompt. Include a no-reference title and a reference edition switch before a production decision.
 
 ## Measures
 
