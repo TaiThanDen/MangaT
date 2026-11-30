@@ -54,6 +54,7 @@ cookies.json
 /node_modules/
 **/node_modules/
 /.venv/
+/.venv-processing/
 **/.venv/
 __pycache__/
 *.py[cod]

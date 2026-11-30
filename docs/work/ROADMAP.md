@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: proposed sequencing; no runtime task is implemented. Task IDs are planning handles, not dates or delivery promises.
+Status: proposed sequencing. A Prototype exists in a separate local `runtime/` checkout, but no task has met its exit evidence and none is Implemented. Task IDs are planning handles, not dates or delivery promises. Updated: 2026-11-30.
 
 ## Foundation
 
@@ -21,6 +21,32 @@ Status: proposed sequencing; no runtime task is implemented. Task IDs are planni
 | READ-001 | Read/resume/compare and essential corrections | Reader→editor→reader retains position and project |
 
 Phase 1 is a vertical prototype, not a complete editor or universal browser. Input files are sufficient to test the core while source adapters are developed.
+
+## Prototype status by task (2026-11-30)
+
+Labels: **Prototype** means code exists in the separate local `runtime/` checkout with partial local evidence. **Proposed** means not built. **Open** means unresolved. Evidence is in [status](STATUS.md) and the [run registry](../quality/EVALUATION.md#run-registry); per-area surveys are indexed in [area reports](areas/README.md).
+
+| Task | Label | What exists and what is missing |
+| --- | --- | --- |
+| SPIKE-001 | Prototype (started) | The user-authorized fork is cloned as the separate `runtime/` checkout with a Qt reader, MangaT library, native host and Chrome extension. The source-browser surface and the privileged-bridge exit check are not demonstrated. The Electron alternative is not built. |
+| CORE-001 | Prototype (partial) | A SQLite library and memory store exist in the Qt checkout. No migration-managed schema, backup, or restart-survival check is recorded. |
+| OCR-001, TRANS-001, TYPE-001 | Prototype | The upstream CPU OCR, a Gemini translator and Vietnamese lettering completed whole chapters (19 and 41 pages) on 2026-11-30. There is no per-region coverage report. Reproducible defects: syllable splitting, address drift, numerals, new aliases. |
+| READ-001 | Prototype (partial) | The Qt reader has fit/direction preferences, continuous mode and per-work resume, checked with local fixtures. Reader-to-editor-to-reader position retention (AC-12) is not verified. |
+| SOURCE-001 | Prototype (partial) | MangaDex chapter import through the app: one live handoff imported 31 ordered pages. Current API requirements and edition identity handling are not re-verified here. |
+| SOURCE-002 | Proposed | No source browser or site-session handling is claimed. URL acquisition is MangaDex-only through the companion. |
+| JOB-001 | Open | No durable resume. The HTTP 429 stop on chapter 11 produced no retry or resume (AC-10 not met). |
+| MEMORY-001 | Prototype (partial) | Sourced address/term notes and an earlier-chapter filter exist. There is no automated spoiler (`known_from`) test. |
+
+### Tasks added 2026-11-30
+
+These tasks track work that already has Prototype code or that the QA review found missing. They are planning handles, not delivery promises.
+
+| Task | Label | Deliverable | Exit evidence |
+| --- | --- | --- | --- |
+| SOURCE-003 | Prototype | MangaDex companion extension and native host (moved from Phase 4; D-020 is a captured requirement) | Verified on more than one browser/OS profile, with page count and order compared against the source and no missing or duplicate pages |
+| CONT-001 | Prototype | Two-link English/Vietnamese intake and chapter continuation with an earlier-only context window | A full chapter translated on a live provider with context, and zero future-chapter records in the prompt |
+| MEMORY-002 | Prototype | Automatic chapter memory from earlier chapters, with exact-quote checks | Automated tests for the `evidence_ids` schema and the earlier-chapter filter, plus a canary check |
+| QA-001 | Proposed | Controlled comparison and standardized run manifests | Same translator and settings with and without memory, a held-out confirmation chapter, manifests per [run registry](../quality/EVALUATION.md#run-registry), and thresholds agreed under O-007 |
 
 ## Phase 2 — supported-source desktop beta
 
@@ -47,7 +73,7 @@ Add more domains only after maintaining the first supported connector end to end
 
 ## Phase 4 — optional ecosystem
 
-Companion browser extension, extra sources/languages, artistic SFX/redraw, advanced exports and optional sync/community services. Fine-tuning or new database infrastructure requires evidence of a problem not solved adequately by the existing architecture.
+Extra sources/languages (and extension support for them), artistic SFX/redraw, advanced exports and optional sync/community services. The MangaDex companion extension is no longer a Phase 4 item; see SOURCE-003. Fine-tuning or new database infrastructure requires evidence of a problem not solved adequately by the existing architecture.
 
 ## Release gates
 

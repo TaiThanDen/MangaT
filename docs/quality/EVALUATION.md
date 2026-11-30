@@ -1,6 +1,6 @@
 # Evaluation and release evidence
 
-Status: evaluation plan with a textual diagnostic and a one-page Qt pilot. No release benchmark has been run.
+Status: evaluation plan with Prototype diagnostic runs: a textual diagnostic, a one-page Qt pilot and five Qt chapter or page-set runs on 2026-11-30 (see the [run registry](#run-registry)). No release benchmark has been run, and no controlled same-translator comparison with and without memory exists. Updated: 2026-11-30.
 
 ## Principles
 
@@ -47,6 +47,96 @@ For the next evaluation, freeze a multi-chapter mini-arc of confirmed EN–VI pa
 For *Oukoku e Tsuzuku Michi*, the app imported the 31-page English and 29-page Vietnamese releases of chapter 63 and the 38-page English release of chapter 64. The pilot selected two chapter 63 page pairs and, after the quote check was added, produced nine OCR-corroborated examples. The chapter 64 page 6 vision preview ran through the Qt Reader twice with the same Gemini model, once with earlier examples and once with an empty context. Both returned six visible segments. The Vietnamese chapter 64 reference was held out and the page was matched by content to page 5 of that reference.
 
 Both variants conveyed the main dialogue and kept Nonna's spelling. Some phrasing changed with context, but it did not reproduce the held-out forms for Erich and Aegir. The rendered app pipeline also ran for that single page with CPU detection, OCR, Gemini, cleanup and Vietnamese lettering. It saved a PNG. Visual review found readable Vietnamese text inside the bubbles, an English interjection retained, and no obvious clipping on the sample. Initial models had to be downloaded and the worker reported about 116 seconds for the test page. This is first-use evidence only. The test does not establish a whole-chapter runtime, a quality gain from paired context, a complete chapter memory update, or a release benchmark.
+
+### Chapter 11 blind comparison
+
+For the same pilot work, leave Vietnamese chapters 1–10 out of the initial run and hold back the Vietnamese chapter 11 release. Run the normal Qt worker on the English chapter 11 release with empty work context, no external RAG seed and no reference import. Keep the model, OCR and rendering settings fixed. Freeze source and result paths and content digests before acquiring or reading the Vietnamese holdout. Within-chapter context from the English source is permitted.
+
+Match pages by visual evidence and match dialogue by scene, region and meaning. Keep unmatched and partially matched material separate. Review whether differences originate in source-edition wording, English OCR or region order, speaker/listener attribution, omitted or invented meaning, target terms, register, or lettering. A human translation can use localization choices that differ from an acceptable literal translation. Record evidence for each selected difference before assigning an error.
+
+Use the blind result as a fixed baseline. Diagnose reproducible cases before changing the workflow or schema, then measure the chosen change on the same source and reserve another chapter for confirmation. For improvements involving historical memory, run a separate condition with only strictly earlier material and keep Vietnamese chapter 11 excluded from every generation prompt.
+
+The first blind run used the English release as the only translation input. The Qt CPU worker completed 19 of 19 pages and saved 136 translated regions. The page and region files were locked before the 39-page Vietnamese release was acquired. Visual fingerprints yielded 18 page anchors (English pages 1–2 and 4–19 to Vietnamese pages 1–18). The third English page and Vietnamese pages 19–39 have no accepted one-to-one match. The 136 regions count pipeline output and does not measure dialogue coverage or translation quality.
+
+| Reviewed scene | Observation | Implication |
+| --- | --- | --- |
+| Journey north, English page 12 / Vietnamese page 11 | The output used `tôi / các cậu` where the human release used `anh / hai em`, and `tôi / anh` where the corresponding reply used `em / anh`. The name Schwartz differs from Schwarz as printed across editions. | Track speaker, listener (including groups), direction of address, confidence and the scene evidence. Keep source spelling and canonical alias distinct until evidence links them. |
+| Reward, English page 9 / Vietnamese page 8 | The rendering addressed the visible male protagonist as `cô`; the reference uses `ngươi`. Several Japanese laughter marks became isolated romanized words. Both images show a total of 100 and a bounty of 50; the Vietnamese research OCR misread the bounty as 100. | Resolve the listener using art before choosing gendered forms. Classify speech, thoughts and SFX separately. Check disputed names or numbers against pixels before scoring. |
+| Return deadline, English page 16 / Vietnamese page 15 | The English artwork actually repeats two utterances across three balloons. The regions are distinct. | Mark the repetition as present in the source. Geometry and pixel evidence are necessary before suppressing suspected duplicate OCR. |
+| Lettering, English pages 6 and 12 | The exported layout splits Vietnamese syllables such as `nê[BR]n` and `khô[BR]ng`. | New translation sidecars save the linguistic text before layout in `translation_pre_layout`. MangaT uses it when building memory and falls back to `translation` for older sidecars. Compare the snapshot with rendered text to attribute layout defects. |
+
+A two-page exploratory pass gave Gemini the English images and asked for speaker, listener and speech kind. It changed `cô` to `ngươi` in the reward scene and separated SFX from speech in the JSON. It still missed `anh / hai em` in the travel scene and recorded only one listener for a plural utterance. It also returned some lines out of reading order. Neither the Vietnamese images nor their OCR were sent in this pass. The sample was selected after comparing the baseline against the holdout, so it is diagnostic evidence. A complete live worker rerun after the sidecar change hit the provider quota. Local checks ran postprocessing, Qt rendering, JSON reload and memory extraction with both new and legacy sidecars.
+
+For the next controlled comparison, keep references outside generation and vary one component per run. Use a source-image check for ambiguous speakers, reading order, overlapping or low-confidence OCR, disputed numerals and SFX. Carry speaker, listener, speech kind and uncertainty as segment metadata and promote an address or term to work memory only with project-scoped dated evidence. Score meaning, address and register, names and numbers, completeness and lettering separately. Judge the tuned workflow on pages or chapters outside this diagnostic sample before enabling it for all pages.
+
+### Chapter 11 continuation from existing Vietnamese releases
+
+The continuation scenario keeps the human translations of chapters 1–10 intact, extracts memory from them, and translates the English chapter 11. The human translation of chapter 11 is used only for comparison. The empty-context run above is the control. For this diagnostic, a read-only research index supplied real Vietnamese OCR for all ten historical releases, covering 348 indexed pages. Codex curated 23 compact records with release and page evidence, including summaries for chapters 6–10. The local Qt library stored them and built the actual reader continuation snapshot. This used existing OCR and curated excerpts. Automatic extraction from ten newly imported releases was outside this diagnostic.
+
+The reader formerly ignored `short` notes from reference extraction and only used completed chapter summaries. It now uses sourced reference notes within the five-chapter window when a full chapter summary is absent. The selected target language, work and strict earlier-chapter boundary still apply. The test verifies that this result can be loaded by the translator configuration.
+
+The first live worker attempt failed a schema check: a context field `evidence_ids` was given as a list where a string was expected. The code fix is not yet covered by an automated test. A later live attempt reached Gemini with the historical snapshot and returned HTTP 429 (quota) before completing a page. The worker stopped with "No completed baseline", made no retry or resume (AC-10 not met), and the `continued/` output has no images. No Gemini run completed the "with historical memory" condition for chapter 11. For a local replay, Codex translated the previously selected English pages 9 and 12 using the historical snapshot. The Qt renderer applied those lines to the saved OCR regions and inpainted images. The outputs were frozen before this review pass. The comparison pages had already been examined during the earlier diagnostic, and the two translation variants use different translators, so the result cannot isolate the effect of memory or assess the complete chapter.
+
+| Scene | Result after using historical memory | Remaining difference |
+| --- | --- | --- |
+| Journey north, English page 12 / Vietnamese page 11 | The reply uses `em / anh`, and the spelling Schwarz and the name Liên bang Olga follow earlier evidence. | The group address remains `hai người` versus `hai em` in the reference. The pair rule for Aegir and Carla does not establish how Aegir addresses both listeners together. One interjection remains in English because it was absent from the OCR regions. A separate long line also extends outside its bubble. |
+| Reward, English page 9 / Vietnamese page 8 | The replay removes the incorrect `cô` and uses `xu vàng` from the historical glossary. It preserves the original total and bounty. | The human release uses `ta / ngươi` and more localized phrasing. The available examples came from other relationships and do not establish this particular speaker's address rule. |
+
+Prioritize group-aware speaker/listener evidence, checking for untranslated bubbles against the source image, and testing fit independently of wording. The follow-up scored run should use the same translator and settings in both conditions, keep one variant without memory, and reserve a new chapter for confirmation.
+
+### Automatic extraction with Gemini 3.1 Flash-Lite
+
+An isolated library replay called the app's reference extraction function with `gemini-3.1-flash-lite` and five existing Vietnamese OCR pages per chapter, across chapters 1–10. Earlier pages were sampled in the harness. The model wrote the notes, and the app retained 49 after its shape and exact-quote checks (15 short, 16 long, 12 terms, four address, two style). No curated notes from the prior replay were copied into this library. The Reader selected 23 entries through its ordinary context builder, including all five short-term slots. The Vietnamese chapter 11 release was outside extraction and generation.
+
+The exact-quote check verifies text overlap with the stored OCR. The snapshot used the older `Aegir → Carla` form from chapter 5 and did not establish a rule for addressing Carla and another companion together. This shows the need to validate the relationship and prioritize contextual relevance as well as evidence text when selecting address notes.
+
+The chapter 11 translation run with this snapshot was interrupted when the test target changed. Its partial output is excluded from the chapter assessment.
+
+### Chapter 3 continuation from chapters 1–2
+
+The English release is split into chapters 3.1 and 3.2 with 23 and 18 pages in the MangaDex feed. The test includes both parts in order. Use a separate MangaT library with model-generated history from Vietnamese chapters 1 and 2 only. Supply earlier reference OCR to the same extraction function used by the Reader, with its bounded page sampling. Freeze the resulting prompt and every English input before translation. After the English parts finish, import the single Vietnamese chapter 3 release for visual matching and comparison.
+
+The isolated test read existing OCR indexes for 37 pages of Vietnamese chapter 1 and 38 pages of chapter 2. The normal app sampler selected 12 per chapter. Gemini 3.1 Flash-Lite produced 13 retained notes, six from chapter 1 and seven from chapter 2. The actual Reader context function selected ten items, including a short slot for each prior chapter. Its snapshot mentions Lucy but has no directional address rule for Lucy and Aegir.
+
+The Qt worker completed all 41 English pages and exported 378 regions containing translation text. All PNGs and sidecars passed digest verification. The Vietnamese YEros_Team release was acquired only after the outputs were frozen. Visual fingerprints provided 38 high-confidence page anchors against its 40 pages. The region count measures output, and the comparison below is a sample of semantic and layout evidence rather than an overall accuracy score.
+
+| Scene | Observed difference | Follow-up |
+| --- | --- | --- |
+| Two years later, English page 26 / Vietnamese page 25 | Gemini used `cậu` and described Aegir as having grown up. The reference has Lucy call him `nhóc`, refer to herself as `chị`, and specifically comment on his height. Aegir's nearby first-person narration preserves the quiet tone. | Retrieve or record a direction-specific, scene-specific relationship rule. Use the image when the English statement is more general than the visible gesture and tone. |
+| Map and neighboring powers, English page 18 / Vietnamese page 17 | Gemini used `Liên minh Olga` and `Galland` where the reference uses `Liên bang Olga` and `Garland`. These terms had no matching entry in the chapter 1–2 context. The source and English OCR show a maximum army size of 3,000,000, but the pre-layout translation says 300,000. | Keep new aliases separate until corroborated. Check numeric literals against the recognized source before rendering, and verify ambiguous digits against the image. |
+
+The full-page review resolved the three initial gaps. Local image features matched English page 7 to Vietnamese page 7. English pages 14–15 and 39–40 match the right and left halves of Vietnamese spreads 14 and 38 respectively. Every English output page can therefore be reviewed alongside a Vietnamese story page or half, covering all 39 story pages. Vietnamese page 40 is a release notice.
+
+A standalone evaluation script used Gemini to compare all 378 translated regions across the 41 output pages with OCR from the Vietnamese release. The script generated a local HTML report with candidate matches and comments. It found no candidate for 114 regions, including sound effects and regions that need a visual check. The remaining matches are provisional because OCR and automated alignment can misread or pair the wrong lines. The Reader provides translation and page context. The standalone script provides the full-chapter comparison report.
+
+The same Lucy-to-Aegir dialogue begins with `tôi/anh` on English page 1, changes to `ta/ngươi` on pages 2–3 and uses `ta/cậu` on pages 4–6. The corresponding Vietnamese dialogue retains `chị/nhóc`. Lucy uses `tôi/cậu` in the lesson on page 20 and returns to `ta/cậu` on page 25. The chapter also has a different-direction and narration issue, with Aegir's internal narration using `anh` on page 41 where the reference uses `tôi`.
+
+A three-page worker rerun with page continuity enabled verified the new sidecar field and showed that page 3 received both earlier pages from the previous batch. The rerun used `ta/ngươi` across the three pages. This removed the observed early variation on the sample while still differing from the reference's `chị/nhóc`; the first address choice remains unverified when the historical snapshot lacks a matching rule. The 41-page comparison above uses the original full worker result.
+
+## Run registry
+
+Every QA run lists its inputs and status here so a result is not read as more than it is. The sections from the chapter continuation diagnostic through the chapter 3 continuation are **Prototype** diagnostic evidence. Their "next evaluation" paragraphs are **Proposed**. Thresholds are **Open** (O-007).
+
+Run folders sit in a local, Git-ignored `qa-output/` directory. They are not published, so the manifests there cannot be re-checked from this repository. Durations are estimates from file modification times, not measurements. Request counts, token counts and cost were not recorded for any run.
+
+| Run (local folder) | Purpose | Translator / model | History memory | Status and result | Frozen evidence |
+| --- | --- | --- | --- | --- | --- |
+| Chapter continuation diagnostic | Text-only test of earlier examples on six English turns | Gemini 2.5 Flash-Lite | Four earlier Vietnamese OCR examples versus none | Completed. Text only, so it says nothing about OCR or lettering | Not recorded |
+| Qt continuation pilot (chapter 64, page 6) | One-page vision preview and render | Gemini (same model in both variants) | Nine OCR-corroborated examples versus empty | Completed, about 116 s including model download. First-use evidence only | Not recorded |
+| `mangat-ch11-blind-20261130` | Blind baseline for chapter 11 | Gemini 2.5 Flash-Lite, CPU worker | None (`context: []`) | Completed 19 of 19 pages, 136 regions. The region count is an output count, not a quality measure | `manifest.json` with SHA-256 per page and region file, written before the Vietnamese holdout was acquired |
+| `mangat-ch11-continuation` | Chapter 11 with 23 curated history notes | Live Gemini did not complete. A two-page replay used a different translator | 23 notes curated by a person or agent, not extracted automatically | Incomplete. First a schema-validation error, then HTTP 429. The replay cannot isolate memory because the translators differ | `locked.json` with hashes for the two replay pages only |
+| `mangat-ch11-auto` | Automatic memory extraction from Vietnamese chapters 1-10 | `gemini-3.1-flash-lite` for extraction | 49 notes kept (15 short, 16 long, 12 term, 4 address, 2 style). 23 were selected into context | Extraction completed. The translation was stopped when the test target changed, giving 7 images that are excluded from assessment. The log's "23" is the number selected and "49" the number stored | `extraction.json` and the prompt snapshot |
+| `mangat-ch3-auto` | Full chapter 3 (3.1 with 23 pages, 3.2 with 18) with context from chapters 1-2 | Gemini 3.1 Flash-Lite, CPU worker | 10 items chosen from 13 notes | Completed 41 of 41 pages, 378 translated regions, about 17 minutes estimated. No candidate for 114 regions. Address, numeral and alias defects recorded above | `continued-locked.json`; 38 page anchors against a 40-page reference |
+| `mangat-ch3-page-continuity` | Rerun of the first three pages of chapter 3 with page-to-page context | Gemini 3.1 Flash-Lite | Same snapshot as `mangat-ch3-auto` | Completed 3 of 3 pages, about 2 minutes. Three pages are too few to conclude anything | `continued-locked.json` |
+
+Known limits that apply to the whole registry:
+
+- The blind baseline and the memory conditions use different models (2.5 versus 3.1 Flash-Lite). They are not a controlled pair.
+- The Gemini model names are experiment settings and not a default choice (O-001 stays Open).
+- The two chapter 11 pages were examined before the replay, so that comparison is diagnostic only.
+- The manifest format differs from run to run. Standardizing it is part of QA-001.
+
+Proposed next runs: the same translator and settings with and without history memory, a held-out confirmation chapter that is never used for tuning, a resume test after HTTP 429, and a manifest per run with source, model, parameters, context hash, input and output hashes, duration, request and token counts, and errors.
 
 ## Measures
 

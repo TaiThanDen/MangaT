@@ -1,6 +1,6 @@
 # Logical data model
 
-Status: conceptual model; no database migration has been implemented.
+Status: conceptual model. A Prototype SQLite store exists in the separate local `runtime/` checkout, but no managed database migration, backup policy or export format has been implemented. Updated: 2026-11-30.
 
 ## Storage classes
 
@@ -79,6 +79,22 @@ Job records include stage, input revision, attempt count, error/cancel state, du
 Index records identify canonical content, content revision/hash, embedding provider/model/version, dimension, normalization, and build version. Query and document vectors must use compatible embedding configurations. Same dimension is not proof of compatibility.
 
 Write canonical records first; enqueue/retry index updates idempotently. Indexes may be deleted/rebuilt without losing the project. Deletion and correction propagate to indexes and dependent artifacts.
+
+## Prototype mapping (observation, not a schema)
+
+The Qt Prototype keeps a local SQLite library and memory store. This table maps what it holds to the conceptual entities above. Names come from a read-only code survey (see [area reports](../work/areas/README.md)) and may change. It does not make any entity Implemented.
+
+| Conceptual entity | Label | Prototype observation |
+| --- | --- | --- |
+| Chapter, Asset | Prototype (partial) | A chapters table with page lists as JSON. Page images are files in a library folder grouped by chapter and content hash |
+| Edition pairing, Alignment | Prototype (partial) | An edition-pairs table and page-comparison notes with evidence types `image_ocr` and `image_candidate`. No one-to-many alignment and no review UI |
+| Claim, AddressRule, TermVariant, StyleProfile | Prototype (partial) | Memory notes typed short, long, term, address and style, each with an exact-quote check against stored OCR and a chapter boundary |
+| TranslationRevision | Prototype (partial) | Sidecar JSON per page keeps `translation` and the pre-layout `translation_pre_layout`. No revision history table |
+| Browser intake queue | Prototype | An inbox table filled by the native host. It is not in the conceptual model |
+| Job, checkpoint | Proposed | No durable job record. An HTTP 429 stop was not resumable |
+| Index record | Proposed | The vector store the app reads is external and read-only, and is not an app-owned rebuildable index |
+
+AI-approved is the baseline state (D-036). Human-reviewed is an optional separate state.
 
 ## Persistence and export
 

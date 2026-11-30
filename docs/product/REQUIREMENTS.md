@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: captured requirements and proposed delivery stages. No requirement below is implemented yet.
+Status: captured requirements and proposed delivery stages. Several requirements have a Prototype in a separate local `runtime/` checkout (see the status table below); none is Implemented or release-verified. Updated: 2026-11-30.
 
 ## Functional support
 
@@ -23,6 +23,20 @@ Status: captured requirements and proposed delivery stages. No requirement below
 | FR-15 | Support Novel narrative/dialogue and project style | Reader | Text/paragraph editing |
 | FR-16 | Explain and control network/model usage | Provider setup/preferences | Detailed provider settings |
 
+## Prototype status by requirement
+
+Labels follow the [decision register](../decisions/DECISIONS.md). A Prototype label records partial local evidence, not acceptance. Requirements not listed are Proposed or not assessed.
+
+| ID | Label | Evidence and gap |
+| --- | --- | --- |
+| FR-01 | Prototype (partial) | MangaDex two-link and extension intake imported one release with 31 ordered pages. Local file and archive import comes from the upstream app. No source browser. |
+| FR-03 | Prototype (partial) | Whole chapters (19 and 41 pages) were translated with progress. Pause, resume and selective rerun are not demonstrated (AC-10). |
+| FR-04 | Prototype | The Qt reader supports source/translated views, fit and direction, continuous mode and per-work resume, checked with local fixtures. |
+| FR-05 | Prototype | Cleanup and Vietnamese lettering ran on full chapters. Syllable-split and overflow defects were recorded (AC-06 not met). |
+| FR-09 | Prototype (partial) | Directional address notes exist. Chapter 3 still switched pronoun pairs inside one scene. |
+| FR-10 | Prototype (partial) | An earlier-only five-chapter window exists. Spoiler leakage has no automated test. |
+| FR-11, FR-12 | Prototype (partial) | An English/Vietnamese edition pair is recorded and compared. No alignment review UI. |
+
 ## Reader interaction contract
 
 Opening a chapter does not require an existing translation or glossary. Once the required provider/access setup is complete, source processing, terminology selection, and layout decisions proceed automatically within the requested range.
@@ -35,9 +49,10 @@ Quick corrections must expose scope: one occurrence or the current translation p
 
 ## Editorial state
 
-- AI draft: generated content that may be read immediately.
+- AI draft (provisional): generated content that may be read immediately.
+- AI-approved: the standard baseline (D-036). Output passes automated checks and is readable and usable as memory without any `human_approved` gating.
 - Edited: saved changes exist.
-- Approved: explicit editorial approval for a defined segment/range.
+- Human-reviewed (optional): explicit human review of a defined segment/range. It is never required to read a chapter or to use the output as baseline memory.
 
 These states are separate from job completion and durable persistence. Editing one sentence does not approve a chapter. A source being stored does not certify its translation quality.
 
@@ -60,10 +75,10 @@ These states are separate from job completion and durable persistence. Editing o
 
 ## Initial vs later capabilities
 
-Core: reader workflow, import, source provenance, translation, terminology/memory foundation, automatic ordinary-dialogue lettering, fallback, local persistence, essential corrections.
+Core: reader workflow, import, source provenance, translation, terminology/memory foundation, automatic ordinary-dialogue lettering, fallback, local persistence, essential corrections, and the companion extension for quick page/series intake (D-020).
 
 Progressive: stronger RAG, full glossary/history import, edition alignment, Novel/EPUB expansion, additional sources, richer editorial controls.
 
-Later: companion extension, artistic redraw/advanced SFX typesetting, PSD-style production export, optional sync/community service, collaboration, or fine-tuning when supported by evidence.
+Later: artistic redraw/advanced SFX typesetting, PSD-style production export, optional sync/community service, collaboration, or fine-tuning when supported by evidence.
 
 See [roadmap](../work/ROADMAP.md) for sequencing; the first content connector proposed is MangaDex.

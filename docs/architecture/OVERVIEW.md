@@ -1,6 +1,6 @@
 # Architecture overview
 
-Status: proposed baseline. No runtime components exist yet.
+Status: proposed baseline, plus a local Qt Prototype described under "Current Prototype". The Prototype is not a release and does not confirm the proposed components below. Updated: 2026-11-30.
 
 ## Components
 
@@ -19,6 +19,22 @@ flowchart TD
     J --> M
 ```
 
+## Current Prototype
+
+The diagram above is the target design (**Proposed**). The running Prototype lives in a separate local `runtime/` checkout (a fork of `manga-translator-ui`) that this repository does not track. Its parts are labelled below. A survey is in the [area reports](../work/areas/README.md).
+
+| Part | Label | Live vs mock |
+| --- | --- | --- |
+| Qt desktop app (PySide6, Fluent controls) with reader and library pages | Prototype | Reader controls checked with local fixtures (mock data) |
+| Python translation worker: CPU detection and OCR, cleanup, Vietnamese lettering | Prototype | Ran whole chapters on 2026-11-30 (live) |
+| Translator calls to Gemini | Prototype | Live. The models are experiment settings, not a default (O-001 stays Open) |
+| SQLite library and chapter-memory store | Prototype | Local. No managed migrations |
+| Native host and Chrome companion extension | Prototype | Live in one Chrome profile (unpacked extension). Other browsers and operating systems are untested |
+| Research vector store (read-only) | Prototype | Separate research data the app reads read-only. It is not app-owned storage |
+| Source browser, Electron shell, JSON-RPC, Qdrant, durable job resume | Proposed | Not built |
+
+The Prototype shows the pipeline can run end to end on one test work. It does not validate the proposed process model, translation quality, or any release gate.
+
 ## Boundaries
 
 | Component | Responsibility |
@@ -34,11 +50,11 @@ flowchart TD
 
 ## Proposed process model
 
-Electron main owns windows, source sessions, and constrained IPC. The trusted React renderer sends typed requests to main. A Python worker owns pipeline execution and SQLite writes.
+This section is the Proposed Electron target (D-021 stays Proposed and O-003 stays Open). The running Prototype uses Qt, so the model below is not built. Electron main owns windows, source sessions, and constrained IPC. The trusted React renderer sends typed requests to main. A Python worker owns pipeline execution and SQLite writes.
 
 Main-to-worker control uses JSON-RPC over stdio; binary images are passed by validated asset references, not enormous JSON payloads. Protocol messages have request/job IDs, schema versions, cancellation, errors, and progress events. Logs use a different stream from protocol output.
 
-A future extension can use a native host and an authenticated local transfer bridge. FastAPI is not required for the initial internal desktop connection.
+A companion extension and native host exist as a Prototype with limited verification (see Current Prototype). The authenticated local transfer bridge for a production extension is still Proposed and unspecified. FastAPI is not required for the initial internal desktop connection.
 
 ## Proposed contracts
 

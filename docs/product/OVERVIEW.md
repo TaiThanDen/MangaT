@@ -1,6 +1,6 @@
 # Product overview
 
-Status: captured product direction; technical choices remain proposed where noted. Updated: 2026-11-17.
+Status: captured product direction; technical choices remain proposed where noted. A local Prototype exists (see [status](../work/STATUS.md)). Updated: 2026-11-30.
 
 ## Purpose
 
@@ -19,7 +19,7 @@ An optional advanced editor exposes corrections to OCR, speaker assignment, term
 - A source browser opens supported websites and allows user-driven navigation/login.
 - A managed reader displays imported content and translated layers.
 - A collapsible tools panel sits on the right, with translation progress, source information, terminology, and optional editor tools.
-- Local files are supported alongside source URLs. Browser extensions are a later companion.
+- Local files are supported alongside source URLs. A companion browser extension for quick page and series intake is a captured requirement (D-020). A MangaDex Prototype exists, and other sources and browsers remain Proposed.
 
 The screenshot supplied in discussion is a layout reference only. Its content is not an instruction, reusable asset, or included fixture.
 
@@ -39,7 +39,7 @@ Source visual style is evidence from the supplied edition, not proof of the orig
 - Local project storage is the default; online model APIs may still receive selected text/images.
 - A blank story database does not prevent translation. Memory grows as content is imported and processed.
 - RAG retrieves context; it does not train the model or guarantee literary quality.
-- Automatic decisions remain distinguishable from human-approved decisions.
+- AI-approved output is the standard baseline (D-036). It remains distinguishable from optional human-reviewed or edited decisions.
 - Preserve source assets and use non-destructive output layers.
 - Fallbacks keep complete translations readable when placement or cleanup is unreliable.
 - No silent success: unreadable text, failed acquisition, or missing output stays visible as a failure/limitation.

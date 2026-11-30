@@ -1,6 +1,6 @@
 # Technology and upstream options
 
-Status: proposed defaults for prototype, not installed dependencies. Updated: 2026-11-17.
+Status: proposed defaults, plus a Prototype that runs on a different stack (Qt) in a separate local checkout. Neither is a locked selection. Updated: 2026-11-30.
 
 ## Baseline
 
@@ -22,9 +22,25 @@ Status: proposed defaults for prototype, not installed dependencies. Updated: 20
 
 No model/provider, exact font set, layout backend, dependency versions, or platform minimums are locked before prototype results.
 
+## Running Prototype versus proposed baseline
+
+The table above is **Proposed**. The Prototype in the separate `runtime/` checkout differs from it, and the difference is an observation, not a decision.
+
+| Area | Proposed baseline | Running Prototype (label: Prototype) |
+| --- | --- | --- |
+| Desktop | Electron + TypeScript + React | PySide6/Qt with Fluent controls, inherited from the fork |
+| Engine | Python worker | Python worker (the fork's engine) |
+| OCR and cleanup | PaddleOCR / manga-ocr routing | The fork's CPU detection, OCR and inpainting. Routing choices are not evaluated |
+| Translation | Direct provider SDKs behind one interface | Gemini 2.5 Flash-Lite and 3.1 Flash-Lite, used only as experiment settings. They are not the default, and no paid provider is selected (O-001 stays Open) |
+| Canonical data | SQLite, one worker writer | SQLite library and memory store with no managed migrations |
+| Retrieval | Qdrant local, Qwen3-Embedding-0.6B vs BGE-M3 | A read-only SQLite research vector store built outside the app. Qdrant is not used. No embedding comparison was run |
+| Source browser | WebContentsView | None. Intake is by a Chrome companion extension and a native host |
+
+Only the dependencies already in the `runtime/` checkout are installed there. The proposed Electron stack is not installed anywhere.
+
 ## Why Electron is currently preferred
 
-The latest product direction includes opening remote sources and a right-hand app tools panel. Electron exposes WebContentsView and a bundled browser runtime. Tauri remains a valid alternative, particularly if the source browser is removed; its platform WebViews need a separate compatibility evaluation.
+This is the proposed rationale. The Prototype currently runs on Qt, and Electron is kept as a comparison option (D-021 Proposed, O-003 Open). The latest product direction includes opening remote sources and a right-hand app tools panel. Electron exposes WebContentsView and a bundled browser runtime. Tauri remains a valid alternative, particularly if the source browser is removed; its platform WebViews need a separate compatibility evaluation.
 
 This is not a claim that Electron uses less RAM or that all sites work inside it.
 
@@ -32,6 +48,7 @@ This is not a claim that Electron uses less RAM or that all sites work inside it
 
 | Upstream | Verified documentation facts | Proposed use |
 | --- | --- | --- |
+| [`TaiThanDen/manga-translator-ui`](https://github.com/TaiThanDen/manga-translator-ui) | User-authorized fork of `hgmzhn/manga-translator-ui`; fork confirmed on 2026-11-29; GPL-3.0 | Prototype baseline (SPIKE-001 started): cloned as a separate local `runtime/` checkout with a companion browser extension. It is a candidate, not a final selection (O-003). This repository's Git does not track it and does not vendor its code |
 | Electron React Boilerplate | Electron/React/TypeScript foundation; MIT | Leading starter candidate for a future scaffold |
 | Min Browser | Electron browser; Apache-2.0 | Compare if full browser features are required |
 | Comic Translate | Python/PySide6 pipeline and editor; Apache-2.0 repository license | Study or selectively integrate after code/dependency review |
@@ -39,7 +56,7 @@ This is not a claim that Electron uses less RAM or that all sites work inside it
 | manga-image-translator | OCR/cleanup/render pipeline; GPL-3.0 repository license | Research reference; deliberate licensing decision before reuse |
 | Wexond browser-base | Repository archived in 2023 | Not the default starter |
 
-This repository is a new documentation repository. It is not a fork of any of these projects. No upstream runtime code has been copied. Creating a starter-based project later is distinct from preserving a long-lived fork relationship.
+This repository is a documentation repository and is not a fork of any of these projects. No upstream runtime code is copied into it. The `runtime/` checkout is a separate Git repository (a fork, GPL-3.0). It is neither a submodule nor staged here. Whether to track it as a submodule, a pinned reference, or leave it untracked with an ignore rule is Open (O-011). Creating a starter-based project later is distinct from preserving a long-lived fork relationship.
 
 ## Framework restraint
 

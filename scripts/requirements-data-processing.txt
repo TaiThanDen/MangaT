@@ -1,0 +1,4 @@
+# Optional local research worker; separate from the downloader and application proposals.
+rapidocr==3.10.0
+onnxruntime==1.32.0
+Pillow==12.3.0
