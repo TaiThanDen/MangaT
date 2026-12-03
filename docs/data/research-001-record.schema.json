@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MangaT research staging record v1 (not application DB schema)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "source_id",
+    "kind",
+    "content",
+    "provenance",
+    "rights",
+    "review",
+    "scope"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "record_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "lexical_entry",
+        "sentence",
+        "parallel_candidate",
+        "work_metadata",
+        "novel_block"
+      ]
+    },
+    "content": {
+      "type": "object"
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "url",
+        "retrieved_at",
+        "raw_path",
+        "raw_sha256",
+        "locator",
+        "original_language",
+        "creator_origin"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "raw_path": {
+          "type": "string",
+          "pattern": "^raw/[^/].*"
+        },
+        "raw_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "locator": {
+          "type": "string"
+        },
+        "original_language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "creator_origin": {
+          "type": "string"
+        }
+      }
+    },
+    "rights": {
+      "type": "object",
+      "required": [
+        "license",
+        "distribution"
+      ],
+      "properties": {
+        "license": {
+          "type": "string"
+        },
+        "distribution": {
+          "const": "not_released"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "state",
+        "human_approved",
+        "semantic_assessment",
+        "flags"
+      ],
+      "properties": {
+        "state": {
+          "const": "screened_only"
+        },
+        "human_approved": {
+          "const": false
+        },
+        "semantic_assessment": {
+          "const": "not_run"
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "work_id",
+        "project_id",
+        "known_from"
+      ],
+      "properties": {
+        "work_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "known_from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

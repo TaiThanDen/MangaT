@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DATA-RESEARCH-002 candidate record envelope; not app DB schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "work_id",
+    "human_approved",
+    "review_state"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "work_id": {
+      "const": "peppercarrot"
+    },
+    "human_approved": {
+      "const": false
+    },
+    "review_state": {
+      "enum": [
+        "candidate",
+        "agent_proposed"
+      ]
+    },
+    "original_language": {
+      "enum": [
+        "en",
+        "fr",
+        null
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "path",
+        "width",
+        "height",
+        "frames"
+      ]
+    },
+    {
+      "required": [
+        "credits",
+        "supplied_language",
+        "episode"
+      ]
+    },
+    {
+      "required": [
+        "element_id",
+        "geometry",
+        "transcript_binding"
+      ]
+    },
+    {
+      "required": [
+        "speaker_or_kind",
+        "position",
+        "concatenate_next"
+      ]
+    },
+    {
+      "required": [
+        "source_region_id",
+        "target_region_id",
+        "method"
+      ]
+    },
+    {
+      "required": [
+        "variants",
+        "canonical_label",
+        "known_from"
+      ]
+    },
+    {
+      "required": [
+        "kind",
+        "summary_vi",
+        "evidence_segment_ids",
+        "known_from"
+      ]
+    },
+    {
+      "required": [
+        "annotations",
+        "image_asset_id",
+        "annotation_method"
+      ]
+    }
+  ]
+}
