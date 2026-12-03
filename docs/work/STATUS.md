@@ -1,10 +1,10 @@
 # Project status
 
-Updated: 2026-11-30.
+Updated: 2026-12-03.
 
 ## Current state
 
-MangaT is documentation-first with a separate local Qt Prototype. This repository contains consolidated project documents, a documentation checker and standalone research collection/processing utilities. The Prototype lives in a separate `runtime/` checkout (fork of `manga-translator-ui`) that this repository does not track. It runs locally and includes a Chrome companion, a native host, a SQLite library and live Gemini calls. There is no released app, hosted service, selected default provider, bundled database, or release benchmark.
+MangaT is documentation-first with a separate Qt Prototype. This repository contains project documents, a Linux source installer and standalone research utilities. The app, Chrome companion and native host are published as source in the [runtime fork](https://github.com/TaiThanDen/manga-translator-ui). Follow the [installation guide](../INSTALL.md) for the pinned Linux build. It uses a local SQLite library and supports configured providers. A MangaT binary release, hosted service, default provider, bundled research database and release benchmark are still pending.
 
 Labels: **Prototype** (code plus partial local evidence), **Proposed**, **Open**. None of these is Implemented.
 
@@ -63,7 +63,7 @@ A separate Vietnamese refinement utility now rereads source-pixel line crops wit
 
 Proposed target: Electron/TypeScript/React, Python worker, SQLite/assets, SDK provider adapters, selective retrieval. The running Prototype is Qt (PySide6) on the forked baseline; see [technology](../architecture/TECHNOLOGY.md) and D-021/O-003. MangaDex is the proposed first connector. OCR, rendering, embeddings, provider/model, starter selection and OS support require prototype validation.
 
-The user-authorized UI baseline was forked to [TaiThanDen/manga-translator-ui](https://github.com/TaiThanDen/manga-translator-ui) and cloned locally as the separate `runtime/` checkout on 2026-11-29. The local checkout has a Chrome companion and Qt library prototype. The native host and the unpacked extension were verified in the user's Chrome profile. A live browser handoff imported one MangaDex release into the app with all 31 ordered source pages and its cover cached locally. Synthetic checks exercised reader navigation and resume, stored context filtering, and switching to a saved translated-page fixture. Live translation with the configured provider was not part of these checks. See the [prototype user flow](../product/USER_FLOWS.md#mangadex-companion-prototype). These changes are local to the separate runtime checkout.
+The user-authorized UI baseline was forked to [TaiThanDen/manga-translator-ui](https://github.com/TaiThanDen/manga-translator-ui) and cloned locally as the separate `runtime/` checkout on 2026-11-29. The native host and the unpacked extension were verified in a Chrome profile on Linux. A live browser handoff imported one MangaDex release with all 31 ordered source pages and its cover cached locally. Synthetic checks exercised reader navigation and resume, stored context filtering, and switching to a saved translated-page fixture. Live translation with the configured provider was outside these checks. See the [prototype user flow](../product/USER_FLOWS.md#mangadex-companion-prototype).
 
 The runtime prototype adds OCR-based reference context extraction with sourced records, duplicate detection, and language and chronology filters. It was exercised with an OCR fixture and a mocked provider response. The verification did not use a live model account.
 

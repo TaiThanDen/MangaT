@@ -1,6 +1,6 @@
 # Contributing to MangaT
 
-MangaT is currently in product and architecture planning. Read the [documentation router](docs/README.md), [status](docs/work/STATUS.md), and [decision register](docs/decisions/DECISIONS.md) before proposing changes.
+MangaT has a documentation and research repository and a separate Qt prototype. Read the [documentation router](docs/README.md), [status](docs/work/STATUS.md), and [decision register](docs/decisions/DECISIONS.md) before proposing changes.
 
 ## Useful contributions now
 
@@ -27,7 +27,7 @@ python3 scripts/check_docs.py
 git diff --check
 ```
 
-There is no runnable app or runtime test suite yet. Do not invent installation instructions or performance numbers. Future implementation contributions should add meaningful checks for the behavior they introduce.
+App and extension changes belong in the [runtime fork](https://github.com/TaiThanDen/manga-translator-ui). Follow the [installation guide](docs/INSTALL.md) and run the relevant tests in the fork's `test/` directory before submitting changes. Record any platform, browser or provider behavior you verified.
 
 ## Evidence and review
 

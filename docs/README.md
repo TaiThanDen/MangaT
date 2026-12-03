@@ -1,11 +1,12 @@
 # Documentation router
 
-Updated: 2026-11-30. This is a documentation-first repository. A separate local Prototype lives in an untracked `runtime/` checkout and is not a release. Consult [status](work/STATUS.md) for implementation truth.
+Updated: 2026-12-03. This documentation-first repository links to the separate, source-installable Qt Prototype. Start with the [Linux installation guide](INSTALL.md) or consult [status](work/STATUS.md) for the current implementation and evidence.
 
 Read this router, [project status](work/STATUS.md), and [product overview](product/OVERVIEW.md) first. Then read only the relevant row.
 
 | Topic | Owning documents |
 | --- | --- |
+| Desktop app, Chrome extension, and optional research index setup | [Installation](INSTALL.md) |
 | Audience, purpose, and non-goals | [Overview](product/OVERVIEW.md) |
 | Feature support, reader/editor split, acceptance scenarios | [Requirements](product/REQUIREMENTS.md) |
 | Source browser, reader, sidebar, and editing | [User flows](product/USER_FLOWS.md) |
@@ -33,7 +34,7 @@ The earlier architecture study predates later clarifications. The feature requir
 ## Documentation rules
 
 - Keep one owner per behavior; use links rather than repeating the full specification.
-- Use **Captured requirement**, **Proposed**, **Open**, **Prototype** and **Implemented** explicitly. Prototype means local code with partial evidence and is never Implemented. Say what is mock and what is live.
+- Use **Captured requirement**, **Proposed**, **Open**, **Prototype** and **Implemented** explicitly. A prototype has runnable code with partial evidence. Say what is mock and what is live.
 - A proposed technology or a researched upstream is not installed, benchmarked, or forked by implication.
 - Keep third-party claims attributed and date the research; external docs can change.
 - Do not include private local paths, personal screenshots, source content, or credentials in public documentation.

@@ -1,58 +1,52 @@
 # MangaT
 
-[Tiếng Việt](README.vi.md) · [Documentation](docs/README.md) · [Project status](docs/work/STATUS.md)
+[Tiếng Việt](README.vi.md) · [Linux installation](docs/INSTALL.md) · [Runtime source](https://github.com/TaiThanDen/manga-translator-ui) · [Project status](docs/work/STATUS.md)
 
-Repository: [TaiThanDen/MangaT](https://github.com/TaiThanDen/MangaT)
+MangaT is an open-source desktop reader for AI-assisted manga translation. Its goal is to let readers import a chapter, choose a language, and keep reading while MangaT handles OCR, translation and lettering. A local library keeps source pages, reading progress, translations and story context together.
 
-MangaT is a planned, open-source desktop reader for AI-assisted Manga and Novel translation. The primary audience is everyday readers; an advanced editor will expose the same translation project for deeper corrections.
+**Status · Source-installable Qt prototype.** The project has two GitHub repositories.
 
-**Status: documentation and research only. No runnable app, released binaries, implemented connectors, or measured translation benchmarks are included yet.**
-
-## Product direction
-
-- Open a supported source URL or import local content, choose a target language, translate, and read.
-- Keep a source browser, a managed reader, and a collapsible tools panel in one desktop workspace.
-- Translate without interrupting readers with terminology, speaker, or typography questions.
-- Preserve terminology, character voices, and context across chapters using structured memory and selective retrieval.
-- Automatically typeset ordinary dialogue and preserve emphasis, with readable fallbacks for difficult artwork.
-- Keep project data on the user's computer. Optional community knowledge packs and synchronization are later extensions.
-
-MangaT will distinguish original editions from translations through an intermediate language. It does not promise to reconstruct meaning that is absent from the supplied source or to produce publication-ready lettering automatically on every page.
-
-## Proposed technical baseline
-
-Electron, TypeScript, and React for the desktop; a Python worker for OCR and translation; SQLite and a local asset store for project data. Qdrant local and multilingual embeddings are candidates for retrieval experiments. Provider SDKs will sit behind an application-owned interface.
-
-These are proposals to validate in a prototype. No upstream browser or translator has been forked, and no API/model integration has been implemented. MangaDex is the proposed first content connector; its public API exists, while integration details still require implementation-time verification.
-
-## Start here
-
-| Topic | Document |
+| Repository | What you get |
 | --- | --- |
-| Vision and audience | [Product overview](docs/product/OVERVIEW.md) |
-| Features and boundaries | [Requirements](docs/product/REQUIREMENTS.md) |
-| Browser, reader, and editor | [User flows](docs/product/USER_FLOWS.md) |
-| Component boundaries | [Architecture](docs/architecture/OVERVIEW.md) |
-| Storage and retrieval | [Data model](docs/architecture/DATA_MODEL.md) |
-| Original and relay translation | [Translation pipeline](docs/architecture/TRANSLATION.md) |
-| Balloon layout and lettering | [Text rendering](docs/architecture/TEXT_RENDERING.md) |
-| Decisions still to validate | [Decision register](docs/decisions/DECISIONS.md) |
-| Next work | [Roadmap](docs/work/ROADMAP.md) |
+| [TaiThanDen/MangaT](https://github.com/TaiThanDen/MangaT) | Project documentation, Linux source installer, research tools and metadata catalogs. |
+| [TaiThanDen/manga-translator-ui](https://github.com/TaiThanDen/manga-translator-ui) | Python/Qt desktop app, translation pipeline, Chrome extension in [mangat_extension/](https://github.com/TaiThanDen/manga-translator-ui/tree/main/mangat_extension), and local native messaging host. |
 
-## Contributing
+## What you can try
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and the relevant document from the [router](docs/README.md). Discussions, evidence-backed corrections, reproducible test cases, and documentation improvements are useful at this stage.
+- Send a MangaDex title or chapter from Google Chrome, or paste its URL into the app's MangaT library.
+- Read locally cached chapters, switch between available source and translated pages, and resume from the last page. The reader supports single pages, spreads and continuous layouts.
+- Translate a chapter with a provider you configure. The pipeline detects text, runs OCR, translates, removes source lettering and renders translated text.
+- Pair MangaDex editions for comparison and try chapter-aware context for terminology and forms of address. These features are experimental. Some preview and memory operations require Gemini.
+- Keep the library on your computer. The app creates its own SQLite database on first use. The separate Qwen research database is optional and read-only.
 
-The only executable utility currently included checks documentation:
+The documented starting point is Linux x86-64. MangaT-specific binaries and Chrome Web Store packages are pending. Novel/EPUB support, shared knowledge packs and release-quality translation benchmarks are still open. See the [evidence and limitations](docs/work/STATUS.md).
 
-```sh
-python3 scripts/check_docs.py
+## Quick start on Linux
+
+Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). Use the CPU setup first if you have no supported NVIDIA environment.
+
+```bash
+git clone https://github.com/TaiThanDen/MangaT.git
+cd MangaT
+mangat_runtime="${XDG_DATA_HOME:-$HOME/.local/share}/mangat-runtime"
+bash scripts/install_linux.sh "$mangat_runtime"
+cd "$mangat_runtime"
+.venv/bin/python -m desktop_qt_ui.main
 ```
 
-It uses the Python standard library. There is no app installation command yet.
+For the Chrome companion, run `.venv/bin/python desktop_qt_ui/mangat_native.py --register-chrome` from the runtime folder. In Chrome, open `chrome://extensions`, enable Developer mode, and load the runtime's `mangat_extension/` directory with **Load unpacked**. The app accepts MangaDex links directly if you skip the extension. [Chrome extension setup](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
-## License and data
+The [installation guide](docs/INSTALL.md) covers system dependencies, GPU selection, first use, provider setup, and how to read a compatible Qwen SQLite index you already have. GitHub supplies the app and extension code. Model downloads and provider setup are separate. The research database on the project's MANGAT drive is local and has no public download.
 
-Original project contributions are licensed under [Apache-2.0](LICENSE); see [NOTICE](NOTICE). Third-party source code, model weights, fonts, dictionaries, and datasets have their own terms.
+## Documentation and contributing
 
-The repository does not distribute manga pages, downloaded chapters, personal reading libraries, credentials, or a bundled corpus of translations. See [data sources](docs/data/SOURCES.md) and [storage boundaries](docs/data/STORAGE.md).
+- [Product overview](docs/product/OVERVIEW.md) and [user flows](docs/product/USER_FLOWS.md)
+- [Architecture](docs/architecture/OVERVIEW.md), [translation](docs/architecture/TRANSLATION.md), and [lettering](docs/architecture/TEXT_RENDERING.md)
+- [Storage and retrieval](docs/data/STORAGE.md), [evaluation](docs/quality/EVALUATION.md), and [roadmap](docs/work/ROADMAP.md)
+- [Documentation index](docs/README.md) and [contributing guide](CONTRIBUTING.md)
+
+Run `python3 scripts/check_docs.py` and `git diff --check` for documentation changes.
+
+## Licensing and data
+
+This repository uses [Apache-2.0](LICENSE) for original contributions. The runtime fork uses [GPL-3.0](https://github.com/TaiThanDen/manga-translator-ui/blob/main/LICENSE.txt). Third-party models, fonts, dictionaries and datasets retain their own terms. The repositories exclude personal libraries, provider credentials, browser sessions, and manga pages and translations acquired for research. [Data sources and permissions](docs/data/SOURCES.md)
