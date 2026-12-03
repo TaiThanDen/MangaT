@@ -1,6 +1,6 @@
 # Technology and upstream options
 
-Status: proposed defaults, plus a Prototype that runs on a different stack (Qt) in a separate local checkout. Neither is a locked selection. Updated: 2026-11-30.
+Status: proposed defaults, plus a Prototype that runs on a different stack (Qt) in a separate local checkout. Neither is a locked selection. Updated: 2026-12-02.
 
 ## Baseline
 
@@ -30,13 +30,27 @@ The table above is **Proposed**. The Prototype in the separate `runtime/` checko
 | --- | --- | --- |
 | Desktop | Electron + TypeScript + React | PySide6/Qt with Fluent controls, inherited from the fork |
 | Engine | Python worker | Python worker (the fork's engine) |
-| OCR and cleanup | PaddleOCR / manga-ocr routing | The fork's CPU detection, OCR and inpainting. Routing choices are not evaluated |
+| OCR and cleanup | PaddleOCR / manga-ocr routing | The fork's local detection, OCR and inpainting. See [Linux PyTorch backend](#linux-pytorch-backend) |
 | Translation | Direct provider SDKs behind one interface | Gemini 2.5 Flash-Lite and 3.1 Flash-Lite, used only as experiment settings. They are not the default, and no paid provider is selected (O-001 stays Open) |
 | Canonical data | SQLite, one worker writer | SQLite library and memory store with no managed migrations |
 | Retrieval | Qdrant local, Qwen3-Embedding-0.6B vs BGE-M3 | A read-only SQLite research vector store built outside the app. Qdrant is not used. No embedding comparison was run |
 | Source browser | WebContentsView | None. Intake is by a Chrome companion extension and a native host |
 
 Only the dependencies already in the `runtime/` checkout are installed there. The proposed Electron stack is not installed anywhere.
+
+### Linux PyTorch backend
+
+The Qt shortcut and the Chrome native host use `runtime/.venv/bin/python -m desktop_qt_ui.main`. From the runtime checkout, use the existing locked NVIDIA dependency group to provision that environment with `uv sync --locked --no-default-groups --group cuda13.0`. This group includes PyTorch `2.13.0+cu130` and torchvision `0.28.0+cu130`. The [PyTorch wheel matrix](https://pytorch.org/get-started/previous-versions/) lists these builds, and the [NVIDIA compatibility table](https://docs.nvidia.com/deploy/cuda-compatibility/latest/minor-version-compatibility.html) lists the CUDA 13.x driver requirement.
+
+The desktop engine requests CUDA through the existing **Use GPU** setting. It falls back to CPU if the GPU is unavailable. For a CPU-only installation, select the existing `cpu` group in place of `cuda13.0`.
+
+On 2026-12-02, the Linux Prototype was checked on an RTX 3050 Laptop GPU with 4 GiB VRAM and NVIDIA driver `595.99.02`. A PyTorch matrix multiplication completed on `cuda:0`. On one synthetic page, the Reader's reference OCR workflow ran the default text detector and the 48px OCR model on CUDA and exported the expected text. With CUDA hidden, the same workflow completed on CPU while **Use GPU** was still enabled. The first CUDA trial completed after a memory allocation warning at the configured 2048-pixel detection size. This check covers one page of detection and OCR.
+
+### Desktop resource protection
+
+The Qt Prototype enables **Resource Protection** by default for desktop translation jobs, including Reader chapter translation and reference OCR. Preferences apply to the next job. The defaults are 95% system CPU load for five consecutive one-second samples, 85% system RAM use, and 80% total CUDA VRAM use. Protected jobs run pipeline stages sequentially. At a processing checkpoint, sustained CPU pressure reduces PyTorch and OpenCV threads, and RAM pressure drops idle image model caches while keeping in-flight translation data. If system load remains high, the job waits and automatically continues when usage drops below the threshold. The Reader displays the current resource when waiting, and the user can still stop the job.
+
+On CUDA, the guard sets a PyTorch allocator budget after accounting for memory already in use. It uses CPU when it cannot establish a CUDA budget with at least 512 MiB of additional headroom. If total VRAM reaches the threshold at a processing checkpoint, it releases idle image models and moves the remaining work to CPU in the same job. If PyTorch reports CUDA out of memory during page preprocessing, the protected desktop translation job switches to CPU and retries preprocessing that page once. The job keeps completed pages and processes subsequent pages on CPU. Protected jobs use CPU for ONNX inference. A running native operation can delay a checkpoint, and the hard GPU allocation budget applies to PyTorch's CUDA allocator. Independent editor tools and the CLI have separate execution paths.
 
 ## Why Electron is currently preferred
 

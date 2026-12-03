@@ -1,8 +1,28 @@
 # Vẽ lại chữ sau dịch: hiện trạng, kết quả thử và đề xuất cải thiện
 
-Cập nhật: 2026-11-30. Báo cáo khảo sát tại một thời điểm, trạng thái **Prototype / Proposed**. Không có mục nào ở đây là Implemented. Báo cáo này không đổi quyết định sản phẩm. Yêu cầu và đề xuất do [decision register](../../decisions/DECISIONS.md) sở hữu. Thiết kế mức kiến trúc do [TEXT_RENDERING](../../architecture/TEXT_RENDERING.md) sở hữu. Bằng chứng đánh giá do [EVALUATION](../../quality/EVALUATION.md) sở hữu.
+Cập nhật: 2026-12-01. Báo cáo khảo sát và kết quả thử nghiệm. Yêu cầu và đề xuất do [decision register](../../decisions/DECISIONS.md) sở hữu. Thiết kế mức kiến trúc do [TEXT_RENDERING](../../architecture/TEXT_RENDERING.md) sở hữu. Bằng chứng đánh giá do [EVALUATION](../../quality/EVALUATION.md) sở hữu.
 
-## Phạm vi và phương pháp
+## Bản thử trong checkout riêng ngày 2026-12-01
+
+Phạm vi là bộ vẽ Qt cục bộ. Mã thử nằm trong checkout cách ly, có các patch để phục hồi và một patch đã kiểm tra áp dụng trên trạng thái runtime đang làm việc. Tích hợp vào checkout app chờ O-011. Các phần bên dưới mục này ghi lại khảo sát nền ngày 2026-11-30.
+
+- Luồng tự động nhận mã tiếng Việt của app `VIN` và viết hoa có dấu theo mặc định. Tùy chọn viết thường ghi đè mặc định với lời thoại thường. Các dấu định dạng rõ ràng ở bản dịch được chuyển thành span đậm, nghiêng hoặc hoa. Có thể sao chép định dạng của cả ô nếu toàn bộ câu nguồn đã được đánh dấu. Việc nhận dạng định dạng trực tiếp từ pixel và căn chỉnh span nguồn/đích trong câu còn cần bước riêng. Khi thu chữ tự động, cỡ chữ rich text đã đặt theo pixel được quy đổi sang tỷ lệ so với cỡ gốc của ô.
+- Ô OCR một dòng dùng vùng an toàn của ô thoại khi có mặt nạ. `smart_scaling` giới hạn chữ theo khung OCR trong trường hợp một dòng không có mặt nạ. Ngắt tại khoảng trắng hoặc dấu gạch nối, giữ âm tiết quá rộng nguyên vẹn để đo lại và thu chữ khi cần. Khi bật căn giữa và ô có một vùng thoại, dùng tâm ô thay cho tâm OCR.
+- Reader dùng sàn thử nghiệm là 12 px hoặc chiều ngắn của trang chia 80 và làm tròn lên, lấy giá trị lớn hơn. Nếu thấp hơn sàn, bộ vẽ lưu cả câu kèm vị trí vào PNG bản dịch. Chỉ khôi phục dòng chữ nguồn nếu dòng đó nằm ngoài vùng vẽ của các bản dịch khác. Reader hiện nội dung bên dưới ảnh và báo tên font đã thay thế nếu font yêu cầu thiếu. Khi có hai trang, nội dung gắn với từng trang. Các tham số bóng đổ của vùng đã nối vào lớp vẽ.
+
+| Ca đo cục bộ | Trước | Sau |
+| --- | --- | --- |
+| OCR một dòng, câu dài, `balloon_fill` và căn giữa | 9 px, 1 dòng | 29 px, 6 dòng, mực ngoài mặt nạ 0% |
+| OCR lệch ngang, cùng cấu hình | −80 px | 0 px |
+| Từ ngắn trong ô hẹp, cùng cấu hình | 57 px, 3 đoạn giữa âm tiết | 28 px, 1 dòng liền |
+| Ô nhỏ, `smart_scaling`, câu dài | 61,5% mực ngoài mặt nạ | 0% ở mức 9 px khi đo bộ vẽ. Reader chuyển câu xuống vùng chữ riêng ở mức này |
+| Toàn bộ ma trận tổng hợp, dùng cùng mặt nạ | 18/90 ca có trên 1% mực ngoài mặt nạ | 0/90 ca vượt mức đo 1% |
+
+Đã xem ảnh trước/sau và phát lại ba trang đã lưu từ chương 3 với bản dịch, OCR và ảnh đã xóa chữ có sẵn. Lượt phát lại không có mặt nạ ô thoại của lần chạy cũ. Trong 30 vùng, 11 vùng dùng chữ ngoài ô. Một cụm thoại rất hẹp trước đây tách giữa âm tiết, sau sửa hiện từng âm tiết trọn vẹn. Thử nghiệm này đo hành vi dàn chữ, chưa phải bằng chứng chất lượng dịch hay nghiệm thu cả chương.
+
+Ở trang 2, OCR đã lưu chia một câu thành hai vùng trong cùng ô. Bản thử cũ khôi phục dòng nguồn của vùng nhỏ bên dưới chữ dịch của vùng còn lại. Sau khi thêm kiểm tra giao nhau, lượt phát lại giữ nguyên bản dịch ngoài ô và bỏ lớp chữ nguồn tại đúng vùng bị chồng. Ca kiểm thử hồi quy tái hiện lỗi trước khi sửa và qua sau khi sửa. Việc gom lại đúng câu từ đầu thuộc bước nhóm vùng OCR.
+
+## Phạm vi và phương pháp của khảo sát nền
 
 - Đã đọc mã trong `runtime/manga_translator/rendering/` và các chỗ gọi nó. Đã đọc `runtime/config/rich_text_rules.yaml`, `runtime/config/text_replacements.yaml`, `runtime/manga_translator/rendering/RICH_TEXT_RENDERING.md` và `docs/architecture/TEXT_RENDERING.md`.
 - Đã chạy hàm `rendering.dispatch()` thật của app trên **ô thoại tổng hợp** vẽ bằng Pillow (ô tròn, ô chữ nhật, ô hẹp dọc, ô nhỏ), với bản dịch tiếng Việt tự viết. Không có ảnh trang thật nào được dùng. Không gọi dịch, không dùng API key, không ghi DB, không sửa mã gốc, không commit.

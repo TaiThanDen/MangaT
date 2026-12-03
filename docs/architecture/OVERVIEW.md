@@ -26,7 +26,7 @@ The diagram above is the target design (**Proposed**). The running Prototype liv
 | Part | Label | Live vs mock |
 | --- | --- | --- |
 | Qt desktop app (PySide6, Fluent controls) with reader and library pages | Prototype | Reader controls checked with local fixtures (mock data) |
-| Python translation worker: CPU detection and OCR, cleanup, Vietnamese lettering | Prototype | Ran whole chapters on 2026-11-30 (live) |
+| Python translation worker: detection and OCR, cleanup, Vietnamese lettering | Prototype | Ran whole chapters on CPU on 2026-11-30 (live). See [Linux PyTorch backend](TECHNOLOGY.md#linux-pytorch-backend) for the later local CUDA check. |
 | Translator calls to Gemini | Prototype | Live. The models are experiment settings, not a default (O-001 stays Open) |
 | SQLite library and chapter-memory store | Prototype | Local. No managed migrations |
 | Native host and Chrome companion extension | Prototype | Live in one Chrome profile (unpacked extension). Other browsers and operating systems are untested |

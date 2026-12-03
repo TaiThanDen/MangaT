@@ -14,9 +14,13 @@ Status: captured core requirement plus proposed technical design. Ordinary dialo
 
 OCR does not erase text. An LLM does not alone calculate and guarantee final geometry. Existing OCR/translation packages may bundle these stages, but responsibilities remain separate.
 
+In the local prototype, if LaMa runs out of CUDA memory during source-text cleanup, MangaT retries the same image and mask on CPU and keeps LaMa on CPU for the remainder of that translation task. Detection, OCR and typesetting keep their existing device selection.
+
 ## Source-first styling
 
 The supplied page is the visual reference. Preserve polygon/mask geometry, balloon boundaries/tails, rotation, writing direction, colors/outline, relative size/weight, and links between text runs where observable.
+
+Vietnamese dialogue defaults to uppercase, with accents preserved. Carry bold, italic, and other evidenced emphasis to the aligned target span. If no span alignment is available, whole-balloon emphasis can apply to the translated balloon. When fitting styled text, scale span sizes together to preserve their relative sizes.
 
 An image of an already translated edition exposes that edition's style, not hidden original lettering. Screenshot/browser UI is excluded from content extraction; acquire original page assets where available.
 
@@ -87,6 +91,16 @@ Proposed renderer: application-owned layout plan rendered with Chromium/SVG/Canv
 5. Keep the full translation in an associated card/annotation outside the constrained region while preserving source artwork.
 
 Use bounded attempts. The fallback appears automatically and remains associated with the source region; the reader does not need to solve typography. Failed OCR still needs an honest unreadable indication rather than invented text.
+
+### Vietnamese Reader prototype
+
+Vietnamese Reader jobs request Patrick Hand by default. The local font is registered from the application fonts directory. Other job types use the general render font setting. Automatic Vietnamese layout uses uppercase by default and preserves bold, italic, and relative size from aligned translation markup or a styled translation document. If a source balloon is fully marked bold or italic, the style can carry to the whole translated balloon. Latin OCR does not infer styled spans from source pixels in this prototype.
+
+The isolated runtime branch keeps pre-layout Vietnamese text in automatic-page records and reuses it when reflowing a saved page. For older records, it joins fragments across automatic line-break markers when Vietnamese syllable structure or the supplied source line resolves the boundary. Ambiguous boundaries can require a source-text correction.
+
+For Latin lettering, the local 48px OCR looks for missing horizontal lines on light balloon interiors and retries weak detector boxes with extra padding. It accepts a padded retry when at least two crops agree and one meets the confidence floor. The Reader groups closely aligned source lines inside a balloon before translation. Gaps and offsets keep connected but distinct speech areas separate. Small recognized lines in a balloon survive the page-area filter.
+
+The Reader removes isolated source glyphs on confirmed flat backgrounds with a local color sample. It subtracts only painted pixels from the refined cleanup mask, so rejected glyphs remain eligible for the configured inpainter. The lettering pass wraps Vietnamese at spaces and checks the rendered pixels inside a padded balloon and against already placed text. It can move the rendered layer within the available space and try different line widths and spacing while preserving syllables. If cleanup leaves source ink or no readable size fits, the Reader restores the affected area and stores the available translation under **Chữ trang này**.
 
 ## Non-destructive output
 

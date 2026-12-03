@@ -48,6 +48,12 @@ These tasks track work that already has Prototype code or that the QA review fou
 | MEMORY-002 | Prototype | Automatic chapter memory from earlier chapters, with exact-quote checks | Automated tests for the `evidence_ids` schema and the earlier-chapter filter, plus a canary check |
 | QA-001 | Proposed | Controlled comparison and standardized run manifests | Same translator and settings with and without memory, a held-out confirmation chapter, manifests per [run registry](../quality/EVALUATION.md#run-registry), and thresholds agreed under O-007 |
 
+### Live verification for SOURCE-003
+
+Open as of 2026-12-02. Test the current unpacked MangaT extension in a real Chrome profile on the MangaDex chapter 11 reader, starting at page 9. Record whether the popup displays the full work title and chapter number when the API returns HTTP 403. If the reader exposes usable images, verify that **Nhập ảnh từ tab** transfers the selected pages to the local library, preserves their order and links them to the source. Record the extension build and whether metadata came from the API, reader content, or Chrome's tab title.
+
+The user's Chrome profile exposed the chapter URL and tab title to the browser tool on 2026-12-02. Browser site-safety denied access to the MangaDex page. A user screenshot shows the full title and chapter number in the real popup alongside HTTP 403. The native host returned the existing cover for the later chapter 18 report from the local library. The popup rendered a cached cover in the Chrome fixture with HTTP 403. Cover display and image transfer remain unverified on the live page.
+
 ## Phase 2 — supported-source desktop beta
 
 | Task | Deliverable | Exit evidence |

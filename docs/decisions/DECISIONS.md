@@ -1,6 +1,6 @@
 # Decision register
 
-Updated: 2026-11-30. This register separates user-discussed requirements from implementation proposals. Nothing here claims a released application implementation. A local Prototype exists in a separate `runtime/` checkout; its evidence is recorded as labels below and does not change any decision status.
+Updated: 2026-12-01. This register separates user-discussed requirements from implementation proposals. Nothing here claims a released application implementation. A local Prototype exists in a separate `runtime/` checkout; its evidence is recorded as labels below and does not change any decision status.
 
 ## Status meanings
 
@@ -26,6 +26,7 @@ Updated: 2026-11-30. This register separates user-discussed requirements from im
 | D-009 | Proposed baseline | Everyday readers are primary, with optional deeper editing of the same project |
 | D-010 | Proposed baseline | Browser-like workspace with source/reader center and collapsible right tools panel |
 | D-011 | Proposed baseline | Initial pilot focuses on Manga; shared engine keeps Novel scope alive |
+| D-012 | Captured requirement | Vietnamese dialogue uses uppercase by default. Preserve evidenced source emphasis where it can be aligned, and preserve the relative sizes of styled spans when resizing a balloon. See [source-first styling](../architecture/TEXT_RENDERING.md#source-first-styling). |
 
 ## Architecture and data
 
@@ -50,6 +51,7 @@ Updated: 2026-11-30. This register separates user-discussed requirements from im
 | D-036 | Captured requirement | Treat AI-approved records as the standard baseline without requiring separate `human_approved` gating. |
 | D-037 | Captured requirement | For a new work, use the existing RAG store for style/register and possible address examples. Automatically build and update the work's own memory after usable chapters, including names and special terms, directional address rules, the five nearest earlier chapter summaries, and durable story facts. See [chapter memory](../architecture/TRANSLATION.md#chapter-memory-lifecycle). |
 | D-038 | Captured requirement | Let users supply a separate Vietnamese reference release through the companion while reading an English release. Prefer image evidence for evaluating relevant matched excerpts and bound network model input. See [paired releases](../architecture/TRANSLATION.md#paired-english-and-vietnamese-releases). |
+| D-039 | Captured requirement | Default Dịch tự do to on for Vietnamese translation of a new work without an imported Vietnamese reference. Provide a visible switch and remember explicit choices by work. See [Reader translation style](../architecture/TRANSLATION.md#style-and-emphasis). |
 
 ## Prototype evidence labels
 

@@ -19,7 +19,7 @@ An optional advanced editor exposes corrections to OCR, speaker assignment, term
 - A source browser opens supported websites and allows user-driven navigation/login.
 - A managed reader displays imported content and translated layers.
 - A collapsible tools panel sits on the right, with translation progress, source information, terminology, and optional editor tools.
-- Local files are supported alongside source URLs. A companion browser extension for quick page and series intake is a captured requirement (D-020). A MangaDex Prototype exists, and other sources and browsers remain Proposed.
+- Local files are supported alongside source URLs. A companion browser extension for quick page and series intake is a captured requirement (D-020). The Chrome Prototype uses the MangaDex API and can also import images from supported reader layouts in the open tab. See the [companion flow](USER_FLOWS.md#mangadex-companion-prototype).
 
 The screenshot supplied in discussion is a layout reference only. Its content is not an instruction, reusable asset, or included fixture.
 
