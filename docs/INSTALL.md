@@ -41,6 +41,8 @@ bash scripts/install_linux.sh "$mangat_runtime" cuda13.0
 
 Một số model phát hiện chữ, OCR và xóa chữ được tải riêng khi chọn hoặc chạy chức năng cần chúng. Lần dịch đầu tiên có thể cần thêm thời gian và kết nối tới nguồn model. Cài thư viện Python và mở app vẫn thực hiện được trước khi có khóa API hay dữ liệu embedding.
 
+Trong các bản có trình kiểm tra phát hành MangaT, mục **Giới thiệu → Cập nhật phần mềm** kiểm tra bản phát hành ổn định mới nhất của fork MangaT trên GitHub. Thông báo chỉ xuất hiện khi bản phát hành có số phiên bản cao hơn bản đang chạy. Khi có bản mới, dùng **Mở trang phát hành** để xem hướng dẫn cài đặt. [Trang phát hành MangaT](https://github.com/TaiThanDen/manga-translator-ui/releases)
+
 ## 3. Kết nối extension Google Chrome
 
 Từ thư mục runtime, đăng ký host cho tài khoản Linux hiện tại:
