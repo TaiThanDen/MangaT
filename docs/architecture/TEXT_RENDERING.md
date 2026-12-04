@@ -62,6 +62,8 @@ Translation and cleanup preparation can overlap when independent. Do not destroy
 
 ## Cleanup
 
+The Qt Prototype defaults **Inpainting Size** to 1280 pixels for translation jobs. This field remains editable. For LaMa Large, 1536 or 2048 raises the processing limit. A value at least as large as the image's longest edge keeps the image at its original scale before model padding.
+
 For flat white/solid backgrounds, cover/remove text only inside a constrained mask. For textured or illustrated backgrounds, use an inpainting candidate with limited spatial scope. Preserve balloon border/tail, nearby artwork, and foreground objects.
 
 Inpainting estimates missing pixels; it does not recover the unknown original drawing. Call its result a cleaned/processed background, not a raw original.
@@ -95,6 +97,8 @@ Use bounded attempts. The fallback appears automatically and remains associated 
 ### Vietnamese Reader prototype
 
 Vietnamese Reader jobs request Patrick Hand by default. The local font is registered from the application fonts directory. Other job types use the general render font setting. Automatic Vietnamese layout uses uppercase by default and preserves bold, italic, and relative size from aligned translation markup or a styled translation document. If a source balloon is fully marked bold or italic, the style can carry to the whole translated balloon. Latin OCR does not infer styled spans from source pixels in this prototype.
+
+For automatic Vietnamese lettering, the Reader compares the source and cleaned images around each text line. Gray source ink with a confirmed bright outline over artwork uses dark gray lettering and a white outline at least 15% of the font size. The Reader omits the generated outline when the source pixels support plain gray ink and the cleaned area is uniformly light. These checks use pixels for each region and work independently of the translated wording. Explicit color settings and rich-text styles retain priority. The render stores the selected colors and outline width with the region.
 
 The isolated runtime branch keeps pre-layout Vietnamese text in automatic-page records and reuses it when reflowing a saved page. For older records, it joins fragments across automatic line-break markers when Vietnamese syllable structure or the supplied source line resolves the boundary. Ambiguous boundaries can require a source-text correction.
 

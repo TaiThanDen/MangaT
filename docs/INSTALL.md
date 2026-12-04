@@ -83,4 +83,22 @@ MANGAT_RAG_DB="/path/to/MANGAT/canonical_rag_v2_vec.sqlite3" \
 
 Trên Linux, nếu ổ gắn tại `/run/media/<tài-khoản>/MANGAT` và file nằm ở thư mục gốc của ổ, prototype sẽ tự dò đường dẫn mặc định. Nếu dùng đường dẫn tùy chỉnh, hãy mở app từ lệnh trên trước khi gửi chương từ Chrome để phiên app đang chạy nhận biến môi trường.
 
-Kho embedding được đọc bằng SQLite ở chế độ chỉ đọc. Giữ `MANGAT_RAG_DB` trỏ tới **file nghiên cứu**, tách khỏi `library.sqlite3` của app. Để Reader truy xuất theo lời thoại đang dịch, đặt thêm `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` trong môi trường chạy app hoặc tệp `.env` riêng của runtime. Dùng token Workers AI của tài khoản bạn. App gửi một số câu OCR từ nhóm trang hiện tại đến Cloudflare để tạo vector, rồi tìm ví dụ trên SQLite cục bộ. Khi thiếu cấu hình hoặc truy xuất lỗi, Reader tiếp tục với gợi ý sẵn có và prompt dịch. File nghiên cứu có dữ liệu OCR bên thứ ba, hiện được lưu ngoài GitHub và chưa có gói tải công khai hoặc lệnh dựng lại trọn bộ. [Kiến trúc lưu trữ và phạm vi truy xuất](data/STORAGE.md#observed-research-vector-store)
+Kho embedding được mở ở chế độ chỉ đọc. Chọn file kho nghiên cứu bằng `MANGAT_RAG_DB`. `library.sqlite3` là thư viện riêng của mỗi người dùng. Kho nghiên cứu trên ổ MANGAT chứa OCR từ nguồn bên thứ ba và hiện chưa có bản tải công khai hay quy trình dựng lại trọn bộ. Nếu chưa có kho tương thích, bạn vẫn có thể nhập, đọc và dùng trình dịch đã cấu hình. [Phạm vi truy xuất](data/STORAGE.md#observed-research-vector-store) · [Phạm vi dữ liệu được đưa lên repo](data/STORAGE.md#public-repository-boundary)
+
+### Kết nối Qwen qua Cloudflare Workers AI
+
+Bước này dành cho checkout runtime có `manga_translator/mangat_rag.py`. Bản Linux đang được ghim ở mục 2 ra trước phần kết nối này. Để truy xuất theo lời thoại, cần cả tài khoản Workers AI riêng và một file SQLite tương thích với vector Qwen 512 chiều. Bản app và một token Workers AI có thể cài đặt độc lập với kho dữ liệu.
+
+1. Đăng nhập **Cloudflare Dashboard**, vào **Workers AI**, rồi mở mục **REST API**.
+2. Tạo token bằng mẫu Workers AI và chọn đúng tài khoản của bạn. Mẫu cấp quyền Workers AI **Read** và **Edit**. Sao chép **API Token** và **Account ID**. [Hướng dẫn REST API của Cloudflare](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)
+3. Mở thư mục runtime nơi bạn chạy app. Thêm các dòng sau vào tệp `.env` hiện có hoặc tạo tệp mới. Thay ba giá trị mẫu bằng thông tin của bạn. Giữ token trong tệp cục bộ.
+
+   ```dotenv
+   CLOUDFLARE_ACCOUNT_ID=your_account_id
+   CLOUDFLARE_API_TOKEN=your_workers_ai_token
+   MANGAT_RAG_DB="/absolute/path/to/canonical_rag_v2_vec.sqlite3"
+   ```
+
+4. Mở lại app, chọn trình dịch Gemini hoặc OpenAI mà bạn đã cấu hình. Trong Reader, chọn **Tiếng Việt**, bật **Dịch tự do** nếu công tắc đang tắt, rồi dịch một chương của bộ mới chưa có bản Việt tham chiếu hoặc bộ nhớ truyện phù hợp. Dòng `[MangaT RAG] Retrieved` trong log cho biết bước truy xuất đã chạy. Số ví dụ hữu ích có thể thay đổi theo nhóm trang.
+
+MangaT chọn sẵn `@cf/qwen/qwen3-embedding-0.6b`. Qwen tạo vector từ một số câu OCR gửi lên Cloudflare, việc tìm ví dụ chạy trên SQLite cục bộ, và trình dịch Gemini hoặc OpenAI tạo bản dịch. Khi thiếu cấu hình, thiếu kho hoặc Workers AI trả lỗi, Reader tiếp tục dịch với thông tin sẵn có. [Model Qwen](https://developers.cloudflare.com/workers-ai/models/qwen3-embedding-0.6b/) · [Hạn mức Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/)
