@@ -208,3 +208,18 @@ The Boxes Gemma queue worker can be monitored by [`scripts/gemma_scan_supervisor
 The Gemma supervisor reduces concurrency by three for each newly recorded HTTP 429 response, to a minimum of one worker. It applies the reduction when the worker pauses and restarts, and persists the selected count for later supervisor restarts. Other errors do not reduce concurrency. A Boxes keep-awake hold is separate from this supervisor and expires at the platform-provided deadline.
 
 On 2026-11-25, short live samples measured about 1,247 completed readings/minute at 30 workers (2,889 in 139 seconds), 1,719/minute at 35 (4,069 in 142 seconds), and 1,761/minute at 40 (4,197 in 143 seconds). None returned HTTP 429. Empty or incomplete responses occurred 1, 7 and 5 times in those runs. The 40-worker run is active on Boxes with adaptive reduction enabled. These short samples estimate throughput only; they do not establish accuracy or stable long-run speed.
+
+### Reader lettering sample audit
+
+[`scripts/scan_research_lettering.py`](../../scripts/scan_research_lettering.py) samples saved OCR images by seed and measures dark horizontal lettering on flat light backgrounds. The scan uses Pillow, NumPy and OpenCV with the runtime checkout on `PYTHONPATH`. It can run beside a copy of the research data on Boxes. Its JSON contains image and OCR digests, region indexes and stroke measurements.
+
+On Linux, `--full --workers 7 --checkpoint <directory>` processes every saved OCR record present at startup without sampling. The status report distinguishes OCR records examined, distinct images analyzed, unsupported OCR routes and images with no OCR. Images without matching Latin OCR are counted as coverage gaps because the detector needs saved text polygons. The scanner records progress in `scan.sqlite3` every 64 results and writes the final shortlist to `candidates.json`. Resume an interrupted run with the same data root and checkpoint directory. Use a fresh checkpoint for a changed OCR snapshot.
+
+`--verify` sends shortlisted samples through the local Qt runtime's flat dialogue cleanup and Reader preview renderer. It checks the old glyphs, neighboring ink and the draft using a Vietnamese test phrase with diacritics. `--previews` optionally writes local before, cleaned and rendered crops for visual review. The audit keeps the source files read-only.
+
+```bash
+PYTHONPATH=runtime runtime/.venv/bin/python scripts/scan_research_lettering.py "$research_root" \
+  --limit 2048 --seed 20261206 > "$audit_dir/candidates.json"
+QT_QPA_PLATFORM=offscreen PYTHONPATH=runtime runtime/.venv/bin/python scripts/scan_research_lettering.py "$research_root" \
+  --verify "$audit_dir/candidates.json" --previews "$audit_dir/previews" > "$audit_dir/verified.json"
+```

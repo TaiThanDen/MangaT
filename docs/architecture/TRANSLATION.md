@@ -35,6 +35,8 @@ Do not add an English/Japanese pivot by default. Back-translation is not an orig
 
 A source OCR confidence score is one signal. Coverage gaps, inconsistent readings, and disagreement between extraction methods also trigger selective reprocessing.
 
+In the Qt prototype, OpenAI and Gemini OCR accept a normally completed response with no text as an empty region. Invalid, blocked, or truncated responses still follow the configured OCR retries and API connection failover. Stopping the task cancels in-flight OCR requests and pending retries.
+
 ## Novel extraction
 
 Preserve chapter/paragraph IDs, narration/dialogue boundaries where evidenced, punctuation, ruby/notes, and scene transitions. Use contextual blocks rather than isolated sentences by default. Long blocks are split at meaningful boundaries within provider limits.
@@ -91,6 +93,8 @@ For English-source visual Reader batches, the experimental `translator.mangat_re
 The desktop source checkout checks for translation code changes made during the session before starting its translation backend. If it detects an update, the **Mở lại MangaT** button closes the app normally and starts a fresh process. Start the translation again once MangaT has reopened.
 
 Both Vietnamese translation modes load eligible local and linked context. A local edit replaces its linked record. Terms and directional address records can remain eligible beyond the recent five-chapter window, while recent summaries stay bounded to that window. An address record names the speaker and listener in its subject and can describe self-reference, address form and situation separately in its value. When the evidence contains different forms, the prompt applies a form only where the relationship and scene support it. A finished chapter translated with Gemini or OpenAI queues background publication using the saved source OCR and pre-lettering translation. Resulting notes remain low-confidence and become eligible for later chapters once published.
+
+For Vietnamese chapter translation, the short-term prompt has a separate `recent_address` list alongside the summaries. It shares the same five earlier chapter positions and is scoped to the work and target language. Each entry carries speaker, listener, scene, self-reference, form of address and chapter/page evidence. The existing chapter memory request extracts both directions when supported. The app checks the cited source bubble and the observed Vietnamese wording before saving the entry with the chapter revision. An unobserved form stays empty. When extracted observations are unavailable, the app can reuse older page-sidecar observations whose source and Vietnamese translation still match. These observations guide compatible scenes at low confidence, with the current source, compatible corrections and verified references taking precedence.
 
 For a new Vietnamese translation with **Dịch tự do** enabled, no saved Vietnamese reference, and no eligible story notes, the Reader can retrieve style examples from the vector database on the first click. Full retrieval uses OCR from the current batch and Qwen3 on Cloudflare Workers AI to embed the query. With a readable vector database and no Cloudflare credentials, the Reader can still use examples selected from the existing index by work metadata. If no examples are available, translation proceeds with the prompt and current source.
 

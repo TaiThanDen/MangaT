@@ -1,6 +1,6 @@
 # Evaluation and release evidence
 
-Status: evaluation plan with Prototype diagnostic runs: a textual diagnostic, a one-page Qt pilot and five Qt chapter or page-set runs on 2026-11-30 (see the [run registry](#run-registry)). No release benchmark has been run, and no controlled same-translator comparison with and without memory exists. Updated: 2026-11-30.
+Status: evaluation plan with Prototype diagnostics including [a live chapter 1 retrieval comparison](#chapter-1-cold-start-comparison) and earlier [Qt runs](#run-registry). A release benchmark and a controlled comparison of historical story memory remain open. Updated: 2026-12-05.
 
 ## Principles
 
@@ -33,6 +33,12 @@ Use synthetic, public-domain, licensed or otherwise explicitly redistributable f
 6. Compare fit/layout approaches without changing translation meaning.
 
 Record prompts, models/versions, parameters, source revisions, image resolutions, costs, retries and context snapshots. Do not compare different source inputs as if they were controlled model results.
+
+### Chapter 1 cold-start comparison
+
+On 2026-12-05, a manual two-arm diagnostic translated 78 aligned turns over 11 story pages of *Our Aimless Nights* chapter 1 from the English edition. Both arms used Gemini 3.1 Flash-Lite, identical source images and verified transcripts, the same scene prompt, three page groups and temperature 0. Both omitted prior chapters and translated-page history. Only the retrieval arm added four Vietnamese style examples from other works per group, retrieved live using Cloudflare Qwen and the local vector index. The Vietnamese scanlation by Chú vịt vô tri was held out of generation and used during review.
+
+The outputs differed on 18 turns, or 15 after normalizing punctuation, case and spacing. A single reviewer compared anonymized outputs by page. Retrieval was preferred for naturalness on two pages and for fidelity on one page, with the rest tied in each criterion. Address choices tied on all pages. Both arms retained a speaker/listener ambiguity on page 4 that the Vietnamese reference resolved. The finding covers one chapter and one generation per arm. This diagnostic did not enable automatic Reader translation or run the OCR and lettering pipeline.
 
 ### Chapter continuation diagnostic
 

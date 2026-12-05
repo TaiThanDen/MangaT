@@ -31,7 +31,7 @@ cd "$mangat_runtime"
 .venv/bin/python -m desktop_qt_ui.main
 ```
 
-[Script cài](../scripts/install_linux.sh) tải đúng [commit runtime được ghim](https://github.com/TaiThanDen/manga-translator-ui/commit/9835162372a386d1a40756a958ac6aa58db2bcea) và cài các phụ thuộc theo `uv.lock` vào `.venv`. Có thể chạy lại cùng đường dẫn khi lần cài phụ thuộc bị ngắt. Nếu đường dẫn chứa checkout khác hoặc có sửa đổi trong file Git đang theo dõi, dùng một thư mục cài mới. Dùng đường dẫn đã chọn mỗi khi mở app.
+[Script cài](../scripts/install_linux.sh) tải đúng [commit runtime được ghim](https://github.com/TaiThanDen/manga-translator-ui/commit/c6cfc549c20e3095857de03944cc1bde82572fb7) và cài các phụ thuộc theo `uv.lock` vào `.venv`. Có thể chạy lại cùng đường dẫn khi lần cài phụ thuộc bị ngắt. Nếu đường dẫn chứa checkout khác hoặc có sửa đổi trong file Git đang theo dõi, dùng một thư mục cài mới. Dùng đường dẫn đã chọn mỗi khi mở app.
 
 Máy có NVIDIA và driver tương thích có thể chọn `cuda13.0` hoặc `cuda12.6` thay cho `cpu`. Chạy từ repo **MangaT**. Chọn backend CPU nếu không chắc driver hỗ trợ phiên bản nào.
 
@@ -67,7 +67,7 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 2. Để dịch, mở **API Management** trong app và cấu hình trình dịch bạn có quyền sử dụng. Chọn cùng trình dịch trong cấu hình tác vụ. Có thể dùng OpenAI hoặc Gemini nếu tài khoản, model và endpoint hỗ trợ tác vụ đã chọn. Một số thao tác đối chiếu và bộ nhớ trong prototype dùng Gemini.
 3. Trong Reader, chọn ngôn ngữ đích và **Dịch chương**. Khi một trang có bản dịch, bạn có thể chuyển giữa ảnh nguồn và ảnh kết quả. Khi dùng API trực tuyến, nội dung cần xử lý có thể được gửi đến nhà cung cấp đã cấu hình.
 
-Đọc ảnh nguồn đã tải không cần khóa dịch. Giữ khóa trong cài đặt local. [Cấu hình API của runtime](https://github.com/TaiThanDen/manga-translator-ui/blob/9835162372a386d1a40756a958ac6aa58db2bcea/doc/en/API_CONFIG.md) · [Luồng sử dụng prototype](product/USER_FLOWS.md#mangadex-companion-prototype)
+Đọc ảnh nguồn đã tải không cần khóa dịch. Giữ khóa trong cài đặt local. [Cấu hình API của runtime](https://github.com/TaiThanDen/manga-translator-ui/blob/c6cfc549c20e3095857de03944cc1bde82572fb7/doc/en/API_CONFIG.md) · [Luồng sử dụng prototype](product/USER_FLOWS.md#mangadex-companion-prototype)
 
 ## 5. Thư viện SQLite và DB embedding trên ổ MANGAT
 
@@ -89,11 +89,13 @@ Kho embedding được mở ở chế độ chỉ đọc. Chọn file kho nghiê
 
 ### Kết nối Qwen qua Cloudflare Workers AI
 
-Bước này dành cho checkout runtime có `manga_translator/mangat_rag.py`. Bản Linux đang được ghim ở mục 2 ra trước phần kết nối này. Để truy xuất theo lời thoại, cần cả tài khoản Workers AI riêng và một file SQLite tương thích với vector Qwen 512 chiều. Bản app và một token Workers AI có thể cài đặt độc lập với kho dữ liệu.
+Để truy xuất theo lời thoại với bản Linux ở mục 2, cần tài khoản Workers AI riêng và một file SQLite tương thích với vector Qwen 512 chiều. Bản app và một token Workers AI có thể cài đặt độc lập với kho dữ liệu.
 
 1. Đăng nhập **Cloudflare Dashboard**, vào **Workers AI**, rồi mở mục **REST API**.
 2. Tạo token bằng mẫu Workers AI và chọn đúng tài khoản của bạn. Mẫu cấp quyền Workers AI **Read** và **Edit**. Sao chép **API Token** và **Account ID**. [Hướng dẫn REST API của Cloudflare](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)
-3. Mở thư mục runtime nơi bạn chạy app. Thêm các dòng sau vào tệp `.env` hiện có hoặc tạo tệp mới. Thay ba giá trị mẫu bằng thông tin của bạn. Giữ token trong tệp cục bộ.
+3. Trong checkout có tab **Kết nối API → Embedding**, chọn **Cloudflare Workers AI**, nhập **Account ID** và **API Key**, rồi bấm **Kiểm tra kết nối embedding** và **Lưu**. Kết nối Embedding dùng chung khi đổi cấu hình API dịch. App lưu riêng URL và khóa của mỗi nhà cung cấp trong `.env`.
+
+   Với bản chạy chưa có tab Embedding, điền các giá trị sau vào tệp `.env` trong runtime rồi mở lại app:
 
    ```dotenv
    CLOUDFLARE_ACCOUNT_ID=your_account_id
@@ -101,6 +103,21 @@ Bước này dành cho checkout runtime có `manga_translator/mangat_rag.py`. B�
    MANGAT_RAG_DB="/absolute/path/to/canonical_rag_v2_vec.sqlite3"
    ```
 
-4. Mở lại app, chọn trình dịch Gemini hoặc OpenAI mà bạn đã cấu hình. Trong Reader, chọn **Tiếng Việt**, bật **Dịch tự do** nếu công tắc đang tắt, rồi dịch một chương của bộ mới chưa có bản Việt tham chiếu hoặc bộ nhớ truyện phù hợp. Dòng `[MangaT RAG] Retrieved` trong log cho biết bước truy xuất đã chạy. Số ví dụ hữu ích có thể thay đổi theo nhóm trang.
+4. Chọn trình dịch Gemini hoặc OpenAI mà bạn đã cấu hình. Trong Reader, chọn **Tiếng Việt**, bật **Dịch tự do** nếu công tắc đang tắt, rồi bấm dịch một chương của bộ mới chưa có bản Việt tham chiếu hoặc bộ nhớ truyện phù hợp. Dòng `[MangaT RAG] Retrieved` trong log cho biết bước truy xuất đã chạy. Số ví dụ hữu ích có thể thay đổi theo nhóm trang.
 
 MangaT chọn sẵn `@cf/qwen/qwen3-embedding-0.6b`. Qwen tạo vector từ một số câu OCR gửi lên Cloudflare, việc tìm ví dụ chạy trên SQLite cục bộ, và trình dịch Gemini hoặc OpenAI tạo bản dịch. Khi thiếu cấu hình, thiếu kho hoặc Workers AI trả lỗi, Reader tiếp tục dịch với thông tin sẵn có. [Model Qwen](https://developers.cloudflare.com/workers-ai/models/qwen3-embedding-0.6b/) · [Hạn mức Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+
+#### Nhà cung cấp Embedding khác
+
+Các lựa chọn dùng `Qwen3-Embedding-0.6B`, cùng model với kho vector 512 chiều hiện tại. App lấy 512 chiều đầu rồi chuẩn hóa. Nếu đổi sang model khác, cần kho tương ứng. Kiểm tra kết nối xác nhận máy chủ trả vector dùng được về mặt định dạng. Độ tương đồng giữa các bản triển khai hoặc bản lượng tử hóa vẫn cần đo riêng.
+
+| Nhà cung cấp | URL gốc mặc định | Model hoặc cấu hình máy chủ |
+| --- | --- | --- |
+| SiliconFlow | `https://api.siliconflow.com/v1` | Dùng API key SiliconFlow và `Qwen/Qwen3-Embedding-0.6B`. [API Embeddings](https://docs.siliconflow.com/en/api-reference/embeddings/create-embeddings) |
+| Ollama | `http://127.0.0.1:11434/v1` | Nạp tag `qwen3-embedding:0.6b-fp16`. [Phiên bản model](https://registry.ollama.com/library/qwen3-embedding/tags) · [API tương thích OpenAI](https://docs.ollama.com/api/openai-compatibility) |
+| LM Studio | `http://127.0.0.1:1234/v1` | Nạp bản GGUF Qwen 0.6B với mã `Qwen/Qwen3-Embedding-0.6B` bằng tùy chọn `lms load --identifier`. [Model GGUF](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) · [Đặt mã model](https://lmstudio.ai/docs/cli/local-models/load) |
+| vLLM | `http://127.0.0.1:8000/v1` | Chạy `Qwen/Qwen3-Embedding-0.6B` với runner `pooling`. [Hướng dẫn vLLM](https://docs.vllm.ai/en/stable/models/pooling_models/embed/) |
+| Hugging Face TEI | `http://127.0.0.1:8080/v1` | Khởi động TEI với `--model-id Qwen/Qwen3-Embedding-0.6B`. MangaT gửi mã API `text-embeddings-inference` theo giao thức TEI. [Hướng dẫn TEI](https://huggingface.co/docs/text-embeddings-inference/en/quick_tour) |
+| Embedding tương thích OpenAI | Nhập URL của máy chủ | Phục vụ `Qwen/Qwen3-Embedding-0.6B` qua `/embeddings`. |
+
+Bạn có thể bỏ trống API key cho máy chủ ở địa chỉ loopback nếu máy chủ không yêu cầu xác thực. URL từ xa dùng HTTPS và API key của riêng nhà cung cấp.
