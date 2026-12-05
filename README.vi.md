@@ -1,15 +1,12 @@
 # MangaT
 
-[English](README.md) · [Hướng dẫn cài đặt](docs/INSTALL.md) · [Mã nguồn app và extension](https://github.com/TaiThanDen/manga-translator-ui) · [Trạng thái dự án](docs/work/STATUS.md)
+[English](README.md) · [Hướng dẫn cài đặt](docs/INSTALL.md) · [Mã nguồn app và extension](runtime/) · [Trạng thái dự án](docs/work/STATUS.md)
 
 MangaT là dự án mã nguồn mở giúp đọc manga bằng bản dịch AI có ngữ cảnh xuyên chương. Người đọc nhập truyện, chọn ngôn ngữ và đọc ngay trong app. MangaT xử lý OCR, dịch lời thoại và dàn chữ lên ảnh, đồng thời lưu thư viện, tiến độ đọc và ngữ cảnh truyện tại máy.
 
-**Trạng thái · Prototype Qt cài từ mã nguồn.** Dự án có hai repo GitHub.
+**Trạng thái · Prototype Qt cài từ mã nguồn.**
 
-| Repo | Nội dung |
-| --- | --- |
-| [TaiThanDen/MangaT](https://github.com/TaiThanDen/MangaT) | Tài liệu, script cài từ dòng lệnh trên Linux, công cụ và catalog nghiên cứu. |
-| [TaiThanDen/manga-translator-ui](https://github.com/TaiThanDen/manga-translator-ui) | App desktop Python/Qt, pipeline dịch, [extension Chrome](https://github.com/TaiThanDen/manga-translator-ui/tree/main/mangat_extension) và tiến trình kết nối Chrome với app. |
+Repo này có [app desktop](runtime/), [extension Chrome](runtime/mangat_extension/), [tài liệu](docs/README.md) và [dữ liệu mẫu cùng công cụ tạo kho embedding](runtime/embedding/README.md).
 
 ## Tính năng có thể thử
 
@@ -28,15 +25,14 @@ Cài Git và [uv](https://docs.astral.sh/uv/getting-started/installation/), rồ
 ```bash
 git clone https://github.com/TaiThanDen/MangaT.git
 cd MangaT
-mangat_runtime="${XDG_DATA_HOME:-$HOME/.local/share}/mangat-runtime"
-bash scripts/install_linux.sh "$mangat_runtime"
-cd "$mangat_runtime"
+bash scripts/install_linux.sh
+cd runtime
 .venv/bin/python -m desktop_qt_ui.main
 ```
 
 Cài extension bằng cách đăng ký native host từ thư mục runtime với lệnh `.venv/bin/python desktop_qt_ui/mangat_native.py --register-chrome`. Trong `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và mở thư mục `mangat_extension/` trong runtime.
 
-[Hướng dẫn cài đặt đầy đủ](docs/INSTALL.md) có phần phụ thuộc hệ thống, chạy GPU, nhập chương đầu tiên, cấu hình dịch và dùng file embedding tương thích đã có. GitHub có mã app và extension. Model tải riêng, còn file embedding trên ổ MANGAT là dữ liệu local và hiện chưa có gói tải công khai.
+[Hướng dẫn Linux](docs/INSTALL.md) có cách chạy GPU, nhập chương đầu tiên, cấu hình dịch và tạo kho SQLite mẫu tại máy bằng Qwen. Trọng số model được tải riêng.
 
 ## Tài liệu và đóng góp
 
@@ -49,4 +45,4 @@ Khi sửa tài liệu, chạy `python3 scripts/check_docs.py` và `git diff --ch
 
 ## Giấy phép và dữ liệu
 
-Repo tài liệu dùng [Apache-2.0](LICENSE) cho phần đóng góp gốc. Fork runtime dùng [GPL-3.0](https://github.com/TaiThanDen/manga-translator-ui/blob/main/LICENSE.txt). Model, font, từ điển và tập dữ liệu của bên thứ ba giữ điều khoản riêng. Thư viện cá nhân, khóa API, phiên trình duyệt, ảnh truyện và các bản dịch thu thập để nghiên cứu được lưu ngoài Git. [Nguồn dữ liệu và quyền sử dụng](docs/data/SOURCES.md)
+Repo tài liệu dùng [Apache-2.0](LICENSE) cho phần đóng góp gốc. Mã runtime dùng [GPL-3.0](runtime/LICENSE.txt). Model, font, từ điển và tập dữ liệu của bên thứ ba giữ điều khoản riêng. Thư viện cá nhân, khóa API, phiên trình duyệt, ảnh truyện và các bản dịch thu thập để nghiên cứu được lưu ngoài Git. [Nguồn dữ liệu và quyền sử dụng](docs/data/SOURCES.md)

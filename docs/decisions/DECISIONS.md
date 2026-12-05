@@ -1,6 +1,6 @@
 # Decision register
 
-Updated: 2026-12-01. This register separates user-discussed requirements from implementation proposals. Nothing here claims a released application implementation. A local Prototype exists in a separate `runtime/` checkout; its evidence is recorded as labels below and does not change any decision status.
+Updated: 2026-12-01. This register separates user-discussed requirements from implementation proposals. Nothing here claims a released application implementation. The Qt Prototype lives under `runtime/`; its evidence is recorded as labels below and does not change any decision status.
 
 ## Status meanings
 
@@ -9,7 +9,7 @@ Updated: 2026-12-01. This register separates user-discussed requirements from im
 - **Open**: unresolved choice; do not silently treat it as settled.
 - **Deferred**: outside initial delivery; reconsider with evidence.
 - **Implemented**: requires actual code and verification. No runtime decision currently has this status.
-- **Prototype** (evidence label): code exists in the separate local `runtime/` checkout with partial local evidence. It is not verified to acceptance and is not Implemented. The label sits beside a decision's status in the [Prototype evidence](#prototype-evidence-labels) table. It never changes the status the user set.
+- **Prototype** (evidence label): code exists under `runtime/` with partial local evidence. It is not verified to acceptance and is not Implemented. The label sits beside a decision's status in the [Prototype evidence](#prototype-evidence-labels) table. It never changes the status the user set.
 
 ## Product and behavior
 
@@ -81,7 +81,7 @@ The status column repeats each decision's status from the tables above, unchange
 | O-008 | What export formats and shared-pack governance? | User research, provenance and redistribution requirements |
 | O-009 | What exact schema/migration and IPC definitions? | Implement after architecture spike; logical model is not migration |
 | O-010 | Which continuation policies should the reader ship? | Evaluate reference edition selection, image matching and request budgets, and the benefit of Qwen suggestions versus the structured-only baseline. See [continuation flow](../architecture/TRANSLATION.md#proposed-continuation-flow-pending-review) and [diagnostic](../quality/EVALUATION.md#chapter-continuation-diagnostic). |
-| O-011 | How should the `runtime/` checkout relate to this repository? | It is a separate Git repository that this repository does not track. Options: a submodule, a pinned reference in the docs, or an untracked checkout with an ignore rule. Needs a user decision and a `.gitignore` update. Do not stage it by default |
+| O-011 | How should the runtime relate to MangaT? | Resolved 2026-12-05. MangaT tracks the app, companion and native host directly under `runtime/`. The GPL-3.0 runtime and Apache-2.0 documentation retain their license scopes. |
 
 ## Deferred
 

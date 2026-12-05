@@ -1,6 +1,6 @@
 # Cài và sử dụng MangaT trên Linux
 
-[Giới thiệu](../README.vi.md) · [English quick start](../README.md) · [Mã nguồn app và extension](https://github.com/TaiThanDen/manga-translator-ui)
+[Giới thiệu](../README.vi.md) · [English quick start](../README.md) · [Mã nguồn app và extension](../runtime/)
 
 ## 1. Chuẩn bị
 
@@ -9,7 +9,7 @@ Hướng dẫn dành cho máy Linux x86-64 có giao diện desktop. Chuẩn bị
 Nếu chưa có Git và curl trên Ubuntu hoặc Debian, cài qua trình quản lý gói:
 
 ```bash
-sudo apt install git curl
+sudo apt install git curl fonts-dejavu-core fonts-noto-cjk
 ```
 
 Có thể cài uv bằng trình cài chính thức rồi mở terminal mới để nhận PATH. [Hướng dẫn của Astral](https://docs.astral.sh/uv/getting-started/installation/)
@@ -25,30 +25,30 @@ Nếu Qt báo thiếu plugin `xcb`, kiểm tra thư viện Qt của bản phân 
 ```bash
 git clone https://github.com/TaiThanDen/MangaT.git
 cd MangaT
-mangat_runtime="${XDG_DATA_HOME:-$HOME/.local/share}/mangat-runtime"
-bash scripts/install_linux.sh "$mangat_runtime" cpu
-cd "$mangat_runtime"
+bash scripts/install_linux.sh cpu
+cd runtime
 .venv/bin/python -m desktop_qt_ui.main
 ```
 
-[Script cài](../scripts/install_linux.sh) tải đúng [commit runtime được ghim](https://github.com/TaiThanDen/manga-translator-ui/commit/e70a3924dfbd41c60af126ac37366b6fe7fd8efe) và cài các phụ thuộc theo `uv.lock` vào `.venv`. Có thể chạy lại cùng đường dẫn khi lần cài phụ thuộc bị ngắt. Nếu đường dẫn chứa checkout khác hoặc có sửa đổi trong file Git đang theo dõi, dùng một thư mục cài mới. Dùng đường dẫn đã chọn mỗi khi mở app.
+[Script cài](../scripts/install_linux.sh) dùng thư mục `runtime/` trong checkout MangaT và cài phụ thuộc theo `runtime/uv.lock` vào `runtime/.venv`. Nếu lần cài bị ngắt, chạy lại cùng lệnh.
 
 Máy có NVIDIA và driver tương thích có thể chọn `cuda13.0` hoặc `cuda12.6` thay cho `cpu`. Chạy từ repo **MangaT**. Chọn backend CPU nếu không chắc driver hỗ trợ phiên bản nào.
 
 ```bash
-bash scripts/install_linux.sh "$mangat_runtime" cuda13.0
+bash scripts/install_linux.sh cuda13.0
 ```
 
 Một số model phát hiện chữ, OCR và xóa chữ được tải riêng khi chọn hoặc chạy chức năng cần chúng. Lần dịch đầu tiên có thể cần thêm thời gian và kết nối tới nguồn model. Cài thư viện Python và mở app vẫn thực hiện được trước khi có khóa API hay dữ liệu embedding.
 
-Trong các bản có trình kiểm tra phát hành MangaT, mục **Giới thiệu → Cập nhật phần mềm** kiểm tra bản phát hành ổn định mới nhất của fork MangaT trên GitHub. Thông báo chỉ xuất hiện khi bản phát hành có số phiên bản cao hơn bản đang chạy. Khi có bản mới, dùng **Mở trang phát hành** để xem hướng dẫn cài đặt. [Trang phát hành MangaT](https://github.com/TaiThanDen/manga-translator-ui/releases)
+Trong các bản có trình kiểm tra phát hành MangaT, mục **Giới thiệu → Cập nhật phần mềm** kiểm tra bản phát hành ổn định mới nhất của repo MangaT trên GitHub. Thông báo chỉ xuất hiện khi bản phát hành có số phiên bản cao hơn bản đang chạy. Khi có bản mới, dùng **Mở trang phát hành** để xem hướng dẫn cài đặt. [Trang phát hành MangaT](https://github.com/TaiThanDen/MangaT/releases)
 
 ## 3. Kết nối extension Google Chrome
 
 Từ thư mục runtime, đăng ký host cho tài khoản Linux hiện tại:
 
 ```bash
-cd "${XDG_DATA_HOME:-$HOME/.local/share}/mangat-runtime"
+# Từ thư mục gốc của MangaT
+cd runtime
 .venv/bin/python desktop_qt_ui/mangat_native.py --register-chrome
 ```
 
@@ -67,9 +67,11 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 2. Để dịch, mở **API Management** trong app và cấu hình trình dịch bạn có quyền sử dụng. Chọn cùng trình dịch trong cấu hình tác vụ. Có thể dùng OpenAI hoặc Gemini nếu tài khoản, model và endpoint hỗ trợ tác vụ đã chọn. Một số thao tác đối chiếu và bộ nhớ trong prototype dùng Gemini.
 3. Trong Reader, chọn ngôn ngữ đích và **Dịch chương**. Khi một trang có bản dịch, bạn có thể chuyển giữa ảnh nguồn và ảnh kết quả. Khi dùng API trực tuyến, nội dung cần xử lý có thể được gửi đến nhà cung cấp đã cấu hình.
 
-Đọc ảnh nguồn đã tải không cần khóa dịch. Giữ khóa trong cài đặt local. [Cấu hình API của runtime](https://github.com/TaiThanDen/manga-translator-ui/blob/e70a3924dfbd41c60af126ac37366b6fe7fd8efe/doc/en/API_CONFIG.md) · [Luồng sử dụng prototype](product/USER_FLOWS.md#mangadex-companion-prototype)
+Đọc ảnh nguồn đã tải không cần khóa dịch. Giữ khóa trong cài đặt local. [Cấu hình API của runtime](../runtime/doc/en/API_CONFIG.md) · [Luồng sử dụng prototype](product/USER_FLOWS.md#mangadex-companion-prototype)
 
-## 5. Thư viện SQLite và DB embedding trên ổ MANGAT
+## 5. Thư viện SQLite và kho embedding
+
+Repo có sẵn [dữ liệu tiếng Việt và công cụ tạo kho SQLite mẫu](../runtime/embedding/README.md). Chọn nhà cung cấp Qwen bên dưới rồi tạo kho tại máy. Kho mẫu gồm 12 câu thoại gốc để thử truy xuất theo giọng thoại.
 
 | Dữ liệu | Cách dùng |
 | --- | --- |
