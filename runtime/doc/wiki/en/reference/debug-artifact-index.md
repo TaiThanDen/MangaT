@@ -158,4 +158,3 @@ The full bilingual text of the `desc_cli_verbose` description panel (including t
 | Special workflows | `manga_translator/utils/replace_translation.py`, `manga_translator/mode/ws.py`, `manga_translator/utils/photoshop_export.py` | Replace translation, `ws_*.png`, and PSD JSX artifacts |
 | App-level logs | `desktop_qt_ui/main.py`, `manga_translator/mode/local.py` | Generation of `log_<yyyyMMddHHmmss>.txt` |
 | UI/i18n | `desktop_qt_ui/ui/main_page/settings_tab_layout.json`, `desktop_qt_ui/ui/main_page/dynamic_settings.py`, `desktop_qt_ui/locales/en_US.json`, `zh_CN.json` | Actual values of `label_verbose`, `desc_cli_verbose`, `Open log folder` |
-| Research baseline | `doc/wiki/research/phase0-debug-artifact-path-trace.md`, `phase0-related-files-formats-debug-safety.md`, `phase0-page-coverage-matrix.md` | Artifact inventory, path contract, and coverage matrix |

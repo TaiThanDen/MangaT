@@ -1,6 +1,6 @@
 # Contributing to MangaT
 
-MangaT has a documentation and research repository and a separate Qt prototype. Read the [documentation router](docs/README.md), [status](docs/work/STATUS.md), and [decision register](docs/decisions/DECISIONS.md) before proposing changes.
+This repository contains the Qt prototype, Chrome companion, build tools, and public documentation. Read the [documentation router](docs/README.md), [status](docs/work/STATUS.md), and [decision register](docs/decisions/DECISIONS.md) before proposing changes.
 
 ## Useful contributions now
 

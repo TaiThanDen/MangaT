@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate this documentation-only repository without network or dependencies."""
+"""Validate public project documentation without network or dependencies."""
 
 from __future__ import annotations
 
@@ -34,8 +34,6 @@ REQUIRED = (
     "docs/decisions/DECISIONS.md",
     "docs/work/ROADMAP.md",
     "docs/work/STATUS.md",
-    "docs/research/REFERENCES.md",
-    "docs/research/architecture-2026-11-17.md",
 )
 LINK = re.compile(r"!?\[[^\]]*\]\((<[^>]+>|[^\s)]+)(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")

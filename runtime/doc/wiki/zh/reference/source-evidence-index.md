@@ -359,27 +359,16 @@ lastUpdated: true
 | --- | --- |
 | `doc/wiki/.vitepress/config.ts` | [Manga Translator Wiki](../index.md) |
 | `doc/wiki/.vitepress/theme/components/LanguageSwitch.vue` | [Manga Translator Wiki](../index.md) |
-| `doc/wiki/BLUEPRINT.md` | [相关项目与链接](../developer/related-projects-and-links.md)<br>[代码索引](../reference/source-evidence-index.md) |
-| `doc/wiki/data/coverage.generated.json` | [代码索引](../reference/source-evidence-index.md) |
 | `doc/wiki/data/i18n.generated.json` | [Web、WS 与 Shared 模式](../cli/web-ws-and-shared-modes.md)<br>[批量预览、应用与恢复](../desktop/batch-management/preview-apply-restore.md)<br>[文本属性](../desktop/editor/text-properties.md)<br>[翻译器串联](../desktop/translator/translation-chain.md)<br>[批量、导出与导入处理](../developer/http-api/batch-export-import-process.md)<br>[历史、文件与下载票据](../developer/http-api/history-files-and-download-tickets.md)<br>[界面选项对照表](../reference/options-i18n-matrix.md)<br>[设置参数索引](../reference/settings-index.md)<br>[代码索引](../reference/source-evidence-index.md)<br>[管理界面](../web/administrator-interface.md)<br>[Web 启动与访问](../web/launch-and-access.md)<br>[Web 登录、语言切换与会话](../web/login-language-and-session.md)<br>[Web 进度、结果与历史](../web/progress-results-and-history.md) |
 | `doc/wiki/data/README.md` | [相关项目与链接](../developer/related-projects-and-links.md) |
 | `doc/wiki/data/related-projects.schema.json` | [相关项目与链接](../developer/related-projects-and-links.md) |
 | `doc/wiki/data/related-projects.yml` | [相关项目与链接](../developer/related-projects-and-links.md) |
 | `doc/wiki/data/settings.generated.json` | [翻译器串联](../desktop/translator/translation-chain.md)<br>[界面选项对照表](../reference/options-i18n-matrix.md)<br>[设置参数索引](../reference/settings-index.md) |
 | `doc/wiki/PAGE_GUIDELINES.md` | [代码索引](../reference/source-evidence-index.md) |
-| `doc/wiki/research/cli-command-inventory.md` | [CLI 子进程、内存与恢复](../cli/subprocess-memory-and-recovery.md)<br>[Web、WS 与 Shared 模式](../cli/web-ws-and-shared-modes.md)<br>[工作流与文件模式](../cli/workflow-and-file-modes.md)<br>[内部 shared 与 WebSocket 协议](../developer/internal-shared-and-websocket.md)<br>[产品形态](../introduction/product-forms.md)<br>[安装与启动故障排查](../troubleshooting/installation-and-startup.md) |
-| `doc/wiki/research/desktop-main-navigation.md` | [产品形态](../introduction/product-forms.md) |
-| `doc/wiki/research/phase0-debug-artifact-path-trace.md` | [调试目录命名与总览](../debugging/folder-naming-and-overview.md)<br>[输入、检测与长图重排调试产物](../debugging/input-detection-and-rearrangement.md)<br>[OCR 与文本区域调试产物](../debugging/ocr-and-text-regions.md)<br>[调试产物索引](../reference/debug-artifact-index.md) |
-| `doc/wiki/research/phase0-options-i18n-matrix.md` | [界面选项对照表](../reference/options-i18n-matrix.md)<br>[设置参数索引](../reference/settings-index.md) |
-| `doc/wiki/research/phase0-page-coverage-matrix.md` | [调试目录命名与总览](../debugging/folder-naming-and-overview.md)<br>[内部 shared 与 WebSocket 协议](../developer/internal-shared-and-websocket.md)<br>[相关项目与链接](../developer/related-projects-and-links.md)<br>[调试产物索引](../reference/debug-artifact-index.md)<br>[设置参数索引](../reference/settings-index.md)<br>[代码索引](../reference/source-evidence-index.md)<br>[安装与启动故障排查](../troubleshooting/installation-and-startup.md) |
-| `doc/wiki/research/phase0-related-files-formats-debug-safety.md` | [调试目录命名与总览](../debugging/folder-naming-and-overview.md)<br>[输入、检测与长图重排调试产物](../debugging/input-detection-and-rearrangement.md)<br>[Windows 源码安装](../install/source-windows.md)<br>[Windows 便携版](../install/windows-portable.md)<br>[产品形态](../introduction/product-forms.md)<br>[调试产物索引](../reference/debug-artifact-index.md) |
-| `doc/wiki/research/phase0-web-user-http.md` | [Web、WS 与 Shared 模式](../cli/web-ws-and-shared-modes.md)<br>[内部 shared 与 WebSocket 协议](../developer/internal-shared-and-websocket.md)<br>[产品形态](../introduction/product-forms.md) |
-| `doc/wiki/research/workflow-matrix-source-evidence.md` | [工作流与文件模式](../cli/workflow-and-file-modes.md)<br>[产品形态](../introduction/product-forms.md)<br>[工作流矩阵](../reference/workflow-matrix.md) |
 | `doc/wiki/scripts/build-i18n-catalog.mjs` | [新增或修改功能](../developer/adding-or-changing-a-feature.md) |
 | `doc/wiki/scripts/build-settings-catalog.py` | [新增或修改功能](../developer/adding-or-changing-a-feature.md) |
 | `doc/wiki/scripts/verify-route-mirror.mjs` | [代码索引](../reference/source-evidence-index.md) |
 | `doc/wiki/scripts/verify-source-evidence.mjs` | [代码索引](../reference/source-evidence-index.md) |
-| `doc/wiki/TODO.md` | [代码索引](../reference/source-evidence-index.md) |
 | `doc/wiki/verify_related_projects.py` | [相关项目与链接](../developer/related-projects-and-links.md) |
 | `doc/wiki/zh/**/*.md` | [代码索引](../reference/source-evidence-index.md) |
 | `doc/wiki/zh/desktop/settings/*.md` | [设置参数索引](../reference/settings-index.md) |
@@ -409,7 +398,5 @@ lastUpdated: true
 
 | 数据 | 文件 | 用途 |
 | --- | --- | --- |
-| 页面规范 | `doc/wiki/BLUEPRINT.md`、`PAGE_GUIDELINES.md` | 说明索引的边界和页面格式 |
-| 生成数据 | `doc/wiki/data/coverage.generated.json`、`i18n.generated.json` | 提供覆盖和界面文案统计 |
 | 聚合输入 | `doc/wiki/zh/**/*.md` 的「代码位置」表 | 提供文件与页面的对应关系 |
 | 相关脚本 | `doc/wiki/scripts/` | 维护路由、界面文案和索引数据 |

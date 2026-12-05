@@ -438,4 +438,3 @@ The following controls read machine-local or user configuration, so no stable â€
 | Languages and locale | `desktop_qt_ui/services/translation_service.py`, `desktop_qt_ui/services/i18n_service.py`, `desktop_qt_ui/locales/en_US.json`, `zh_CN.json` | Target/keep languages and actual bilingual values |
 | Workflows | `desktop_qt_ui/ui/main_page/pages/translation_page.py`, `desktop_qt_ui/ui/main_page/runtime.py` | Nine index values and CLI flag mapping |
 | Editor and batch | `desktop_qt_ui/ui/widgets/property_panel.py`, `desktop_qt_ui/ui/widgets/rich_text_editor_components.py`, `desktop_qt_ui/services/batch_edit_engine.py` | Editor-reused items, rich-text advance, batch conditions |
-| Research and generated data | `doc/wiki/research/phase0-options-i18n-matrix.md`, `doc/wiki/data/i18n.generated.json`, `doc/wiki/data/settings.generated.json` | option inventory, UI text, and page mapping |

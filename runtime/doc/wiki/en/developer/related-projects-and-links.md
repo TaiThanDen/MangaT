@@ -76,5 +76,3 @@ The data files below are maintained by maintainers when including entries; appli
 | Schema | `doc/wiki/data/related-projects.schema.json` | All fields, regexes, enums, required entries, and date format |
 | Validation script | `doc/wiki/verify_related_projects.py` | Pydantic models, HTTPS URL validation, `--write-schema`, and PASS output |
 | Data governance | `doc/wiki/data/README.md` | Submission is not auto-publish, human review, no commercial endorsement |
-| Contract | `doc/wiki/BLUEPRINT.md` section 9.6 | Submission-materials list, official feedback channels, inclusion and delisting rules |
-| Coverage matrix | `doc/wiki/research/phase0-page-coverage-matrix.md` | W104 row and S00 evidence family |

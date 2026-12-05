@@ -125,4 +125,3 @@ The main output image is decided by `MangaTranslator._calculate_output_path()`: 
 | Core dispatch | `manga_translator/manga_translator.py:504,3399,4236,5206` | main output, JSON writes, template exports, TXT imports, and the nine runtime dispatches |
 | Paths/templates | `manga_translator/utils/path_manager.py:12`; `manga_translator/utils/translation_template.py:10` | per-image work directory, side-file discovery, and `output_format` fallback |
 | Replace translation | `manga_translator/utils/replace_translation.py:128,726` | dual-image processing, pairing, direct paste, and output boundaries |
-| Research material | `doc/wiki/research/workflow-matrix-source-evidence.md` | inputs, stages, outputs, and the unverified list of the nine workflows |

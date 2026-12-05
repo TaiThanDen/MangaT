@@ -204,4 +204,3 @@ The diagrams describe the real endpoints, frame format, and task state transitio
 | web service | `manga_translator/server/main.py`, `server_utils.py` | Nonce generation and printing, `/register`, `start_instance=False`, legacy spawn command |
 | Parameters and dispatch | `manga_translator/args.py`, `__main__.py` | `ws`/`shared` options and defaults, mode dispatch |
 | Utilities | `manga_translator/utils/threading.py` | `PriorityLock`, `Throttler` |
-| Research baseline | `doc/wiki/research/cli-command-inventory.md`, `phase0-web-user-http.md`, `phase0-page-coverage-matrix.md` | `--help` inventory, port/protocol boundaries, missing `ws_pb2.py` record |

@@ -43,11 +43,9 @@ Store embedding configuration and canonical content revision. Same vector dimens
 
 Canonical SQL save precedes a retryable/idempotent index update. Keep one clear index owner in the initial process model. Failure to embed does not erase saved text or falsely mark a translation unsaved.
 
-### Observed research vector store
+### Optional SQLite embedding index
 
-A read-only inspection found a separate SQLite research store with 3,167 works, 6,619 chapter releases, 689,611 OCR dialogue turns and 594,598 stored vector row IDs. The vector table declares 512 float dimensions, and all stored vector IDs map in both directions to the vector metadata table. Its build notebook specifies Qwen3-Embedding-0.6B, slicing to 512 dimensions and then L2 normalizing. No segment alignment table was present in the inspected schema. Research chapter labels and OCR are candidates and do not establish bilingual equivalence or per-speaker rules.
-
-The Qt prototype keeps the research store separate from the app library and reads it without writing. With Workers AI credentials configured, a Vietnamese free-translation Reader run for a new work encodes a sample of the current OCR dialogue batch with Qwen3-Embedding-0.6B, truncates and normalizes the vectors to match the index, and passes up to four style-only examples from other works to the translation prompt. The optional embedding request sends selected OCR text to Cloudflare, and the vector search runs locally. When direct retrieval is unavailable, the Reader can still use the bounded lexical-seed lookup, or translate from the current source if the index is unavailable. Separate release-and-page lookup can corroborate quotes for a linked reference. Exact rules, dated story memory and snapshots stay in project SQLite. Retrieval benefit, performance on other machines and distant same-work retrieval remain to be evaluated.
+The Qt prototype reads a compatible 512-dimensional SQLite index through `MANGAT_RAG_DB`. See the [starter dataset and builder](../../runtime/embedding/README.md) for a redistributable example. When a remote embedding provider is configured, the app sends selected OCR text to that provider and searches locally. Reader translation still works without an embedding index.
 
 ## Media layers and cache
 

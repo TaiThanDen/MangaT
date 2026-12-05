@@ -72,4 +72,4 @@ When evidence disagrees, select a provisional interpretation according to source
 
 Judge accuracy, agreement, false promotions, and downstream effects are tested separately from translation fluency. Include adversarially fluent mistranslations and missing-context cases.
 
-Literary translation research shows that evaluation methods and evaluator expertise matter; automatic metrics should not be sole release criteria. See [evaluation](../quality/EVALUATION.md) and [references](../research/REFERENCES.md).
+Literary translation research shows that evaluation methods and evaluator expertise matter; automatic metrics should not be sole release criteria. See [evaluation](../quality/EVALUATION.md).

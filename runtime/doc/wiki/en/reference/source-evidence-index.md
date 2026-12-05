@@ -359,27 +359,16 @@ The 15 most-cited source files:
 | --- | --- |
 | `doc/wiki/.vitepress/config.ts` | [Manga Translator Wiki](../index.md) |
 | `doc/wiki/.vitepress/theme/components/LanguageSwitch.vue` | [Manga Translator Wiki](../index.md) |
-| `doc/wiki/BLUEPRINT.md` | [Related Projects and Links](../developer/related-projects-and-links.md)<br>[Code Index](../reference/source-evidence-index.md) |
-| `doc/wiki/data/coverage.generated.json` | [Code Index](../reference/source-evidence-index.md) |
 | `doc/wiki/data/i18n.generated.json` | [Web, WS, and Shared Modes](../cli/web-ws-and-shared-modes.md)<br>[Batch Preview, Apply, and Restore](../desktop/batch-management/preview-apply-restore.md)<br>[Text Properties](../desktop/editor/text-properties.md)<br>[Translator Chaining](../desktop/translator/translation-chain.md)<br>[Batch, Export, and Import Processing](../developer/http-api/batch-export-import-process.md)<br>[History, Files, and Download Tickets](../developer/http-api/history-files-and-download-tickets.md)<br>[UI Options Reference](../reference/options-i18n-matrix.md)<br>[Settings Parameter Index](../reference/settings-index.md)<br>[Code Index](../reference/source-evidence-index.md)<br>[Administrator Interface](../web/administrator-interface.md)<br>[Web Launch and Access](../web/launch-and-access.md)<br>[Web Login, Language Switching, and Sessions](../web/login-language-and-session.md)<br>[Web Progress, Results, and History](../web/progress-results-and-history.md) |
 | `doc/wiki/data/README.md` | [Related Projects and Links](../developer/related-projects-and-links.md) |
 | `doc/wiki/data/related-projects.schema.json` | [Related Projects and Links](../developer/related-projects-and-links.md) |
 | `doc/wiki/data/related-projects.yml` | [Related Projects and Links](../developer/related-projects-and-links.md) |
 | `doc/wiki/data/settings.generated.json` | [Translator Chaining](../desktop/translator/translation-chain.md)<br>[UI Options Reference](../reference/options-i18n-matrix.md)<br>[Settings Parameter Index](../reference/settings-index.md) |
 | `doc/wiki/PAGE_GUIDELINES.md` | [Code Index](../reference/source-evidence-index.md) |
-| `doc/wiki/research/cli-command-inventory.md` | [CLI Subprocess, Memory, and Recovery](../cli/subprocess-memory-and-recovery.md)<br>[Web, WS, and Shared Modes](../cli/web-ws-and-shared-modes.md)<br>[Workflows and File Modes](../cli/workflow-and-file-modes.md)<br>[Internal Shared and WebSocket Protocol](../developer/internal-shared-and-websocket.md)<br>[Product Forms](../introduction/product-forms.md)<br>[Installation and Startup Troubleshooting](../troubleshooting/installation-and-startup.md) |
-| `doc/wiki/research/desktop-main-navigation.md` | [Product Forms](../introduction/product-forms.md) |
-| `doc/wiki/research/phase0-debug-artifact-path-trace.md` | [Debug Folder Naming and Overview](../debugging/folder-naming-and-overview.md)<br>[Input, Detection, and Rearrangement Debug Artifacts](../debugging/input-detection-and-rearrangement.md)<br>[OCR and Text Region Debug Artifacts](../debugging/ocr-and-text-regions.md)<br>[Debug Artifact Index](../reference/debug-artifact-index.md) |
-| `doc/wiki/research/phase0-options-i18n-matrix.md` | [UI Options Reference](../reference/options-i18n-matrix.md)<br>[Settings Parameter Index](../reference/settings-index.md) |
-| `doc/wiki/research/phase0-page-coverage-matrix.md` | [Debug Folder Naming and Overview](../debugging/folder-naming-and-overview.md)<br>[Internal Shared and WebSocket Protocol](../developer/internal-shared-and-websocket.md)<br>[Related Projects and Links](../developer/related-projects-and-links.md)<br>[Debug Artifact Index](../reference/debug-artifact-index.md)<br>[Settings Parameter Index](../reference/settings-index.md)<br>[Code Index](../reference/source-evidence-index.md)<br>[Installation and Startup Troubleshooting](../troubleshooting/installation-and-startup.md) |
-| `doc/wiki/research/phase0-related-files-formats-debug-safety.md` | [Debug Folder Naming and Overview](../debugging/folder-naming-and-overview.md)<br>[Input, Detection, and Rearrangement Debug Artifacts](../debugging/input-detection-and-rearrangement.md)<br>[Windows from Source](../install/source-windows.md)<br>[Windows Portable](../install/windows-portable.md)<br>[Product Forms](../introduction/product-forms.md)<br>[Debug Artifact Index](../reference/debug-artifact-index.md) |
-| `doc/wiki/research/phase0-web-user-http.md` | [Web, WS, and Shared Modes](../cli/web-ws-and-shared-modes.md)<br>[Internal Shared and WebSocket Protocol](../developer/internal-shared-and-websocket.md)<br>[Product Forms](../introduction/product-forms.md) |
-| `doc/wiki/research/workflow-matrix-source-evidence.md` | [Workflows and File Modes](../cli/workflow-and-file-modes.md)<br>[Product Forms](../introduction/product-forms.md)<br>[Workflow Matrix](../reference/workflow-matrix.md) |
 | `doc/wiki/scripts/build-i18n-catalog.mjs` | [Adding or Changing a Feature](../developer/adding-or-changing-a-feature.md) |
 | `doc/wiki/scripts/build-settings-catalog.py` | [Adding or Changing a Feature](../developer/adding-or-changing-a-feature.md) |
 | `doc/wiki/scripts/verify-route-mirror.mjs` | [Code Index](../reference/source-evidence-index.md) |
 | `doc/wiki/scripts/verify-source-evidence.mjs` | [Code Index](../reference/source-evidence-index.md) |
-| `doc/wiki/TODO.md` | [Code Index](../reference/source-evidence-index.md) |
 | `doc/wiki/verify_related_projects.py` | [Related Projects and Links](../developer/related-projects-and-links.md) |
 | `doc/wiki/zh/**/*.md` | [Code Index](../reference/source-evidence-index.md) |
 | `doc/wiki/zh/desktop/settings/*.md` | [Settings Parameter Index](../reference/settings-index.md) |
@@ -409,7 +398,5 @@ The 15 most-cited source files:
 
 | Data | File | Use |
 | --- | --- | --- |
-| Page conventions | `doc/wiki/BLUEPRINT.md`, `PAGE_GUIDELINES.md` | index scope and page format |
-| Generated data | `doc/wiki/data/coverage.generated.json`, `i18n.generated.json` | coverage and UI-text statistics |
 | Aggregation input | the "Code locations" tables under `doc/wiki/zh/**/*.md` | file-to-page relationships |
 | Maintenance scripts | `doc/wiki/scripts/` | route, UI-text, and index maintenance |

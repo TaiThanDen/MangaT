@@ -204,4 +204,3 @@ flowchart LR
 | web 服务 | `manga_translator/server/main.py`、`server_utils.py` | nonce 生成与打印、`/register`、`start_instance=False`、遗留启动命令 |
 | 参数与分发 | `manga_translator/args.py`、`__main__.py` | `ws`/`shared` 选项与默认值、模式分发 |
 | 工具 | `manga_translator/utils/threading.py` | `PriorityLock`、`Throttler` |
-| 调查基线 | `doc/wiki/research/cli-command-inventory.md`、`phase0-web-user-http.md`、`phase0-page-coverage-matrix.md` | `--help` 清单、端口/协议边界、`ws_pb2.py` 缺失记录 |

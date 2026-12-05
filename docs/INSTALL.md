@@ -76,18 +76,9 @@ Repo có sẵn [dữ liệu tiếng Việt và công cụ tạo kho SQLite mẫu
 | Dữ liệu | Cách dùng |
 | --- | --- |
 | **Thư viện app** | MangaT tự tạo `library.sqlite3` trong `${XDG_DATA_HOME:-$HOME/.local/share}/mangat` khi khởi động. Thư mục này lưu cùng assets, tiến độ đọc, ngữ cảnh và bản dịch đã lưu. |
-| **Kho embedding nghiên cứu** | File `canonical_rag_v2_vec.sqlite3` nằm trên ổ MANGAT của dự án. App có thể đọc file tương thích để lấy ví dụ xưng hô và sắc thái tiếng Việt trong phạm vi thử nghiệm. |
+| **Kho embedding tùy chọn** | Dùng tệp SQLite tương thích do bạn tạo. App mở kho này ở chế độ chỉ đọc. |
 
-Nếu đã có file embedding tương thích, gắn ổ dữ liệu rồi chạy từ thư mục runtime. Thay đường dẫn ví dụ bằng vị trí file thực tế.
-
-```bash
-MANGAT_RAG_DB="/path/to/MANGAT/canonical_rag_v2_vec.sqlite3" \
-  .venv/bin/python -m desktop_qt_ui.main
-```
-
-Trên Linux, nếu ổ gắn tại `/run/media/<tài-khoản>/MANGAT` và file nằm ở thư mục gốc của ổ, prototype sẽ tự dò đường dẫn mặc định. Nếu dùng đường dẫn tùy chỉnh, hãy mở app từ lệnh trên trước khi gửi chương từ Chrome để phiên app đang chạy nhận biến môi trường.
-
-Kho embedding được mở ở chế độ chỉ đọc. Chọn file kho nghiên cứu bằng `MANGAT_RAG_DB`. `library.sqlite3` là thư viện riêng của mỗi người dùng. Kho nghiên cứu trên ổ MANGAT chứa OCR từ nguồn bên thứ ba và hiện chưa có bản tải công khai hay quy trình dựng lại trọn bộ. Nếu chưa có kho tương thích, bạn vẫn có thể nhập, đọc và dùng trình dịch đã cấu hình. [Phạm vi truy xuất](data/STORAGE.md#observed-research-vector-store) · [Phạm vi dữ liệu được đưa lên repo](data/STORAGE.md#public-repository-boundary)
+Sau khi tạo kho, đặt `MANGAT_RAG_DB` thành đường dẫn tệp SQLite rồi khởi động app từ thư mục runtime. Nếu thiếu kho embedding, bạn vẫn có thể nhập chương, đọc và dịch bằng trình dịch đã cấu hình. [Hướng dẫn lưu trữ](data/STORAGE.md#optional-sqlite-embedding-index)
 
 ### Kết nối Qwen qua Cloudflare Workers AI
 

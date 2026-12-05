@@ -21,7 +21,7 @@ flowchart TD
 
 ## Current Prototype
 
-The diagram above is the target design (**Proposed**). The running Prototype lives in a separate local `runtime/` checkout (a fork of `manga-translator-ui`) that this repository does not track. Its parts are labelled below. A survey is in the [area reports](../work/areas/README.md).
+The diagram above shows the proposed target design. The Qt prototype is tracked in `runtime/` and is based on the `manga-translator-ui` fork. Its components are listed below.
 
 | Part | Label | Live vs mock |
 | --- | --- | --- |

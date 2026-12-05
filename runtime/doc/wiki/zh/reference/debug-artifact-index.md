@@ -158,4 +158,3 @@ flowchart LR
 | 特殊工作流 | `manga_translator/utils/replace_translation.py`、`manga_translator/mode/ws.py`、`manga_translator/utils/photoshop_export.py` | 替换翻译、`ws_*.png`、PSD JSX 产物 |
 | 应用级日志 | `desktop_qt_ui/main.py`、`manga_translator/mode/local.py` | `log_<yyyyMMddHHmmss>.txt` 生成 |
 | UI/i18n | `desktop_qt_ui/ui/main_page/settings_tab_layout.json`、`desktop_qt_ui/ui/main_page/dynamic_settings.py`、`desktop_qt_ui/locales/en_US.json`、`zh_CN.json` | `label_verbose`、`desc_cli_verbose`、`Open log folder` 实际值 |
-| 调查基线 | `doc/wiki/research/phase0-debug-artifact-path-trace.md`、`phase0-related-files-formats-debug-safety.md`、`phase0-page-coverage-matrix.md` | 产物清单、路径契约与覆盖矩阵 |

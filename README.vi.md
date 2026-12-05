@@ -14,7 +14,7 @@ Repo này có [app desktop](runtime/), [extension Chrome](runtime/mangat_extensi
 - Đọc trang đơn, trang đôi hoặc cuộn liên tục, chuyển giữa trang nguồn và trang đã dịch, tiếp tục từ vị trí đọc đã lưu.
 - Dịch chương bằng trình dịch do bạn cấu hình. Pipeline phát hiện vùng chữ, OCR, dịch, xóa chữ nguồn và dàn chữ lên ảnh.
 - Ghép hai bản phát hành MangaDex để đối chiếu và thử bộ nhớ theo chương cho thuật ngữ, xưng hô. Một số thao tác xem trước và cập nhật ngữ cảnh dùng Gemini.
-- App tạo thư viện SQLite riêng khi dùng lần đầu. Kho embedding Qwen dùng cho nghiên cứu là tùy chọn và được đọc ở chế độ chỉ đọc.
+- App tạo thư viện SQLite riêng khi dùng lần đầu. Kho embedding SQLite cục bộ là tùy chọn và được mở ở chế độ chỉ đọc.
 
 Hướng dẫn hiện dành cho Linux x86-64. Bộ cài phát hành của MangaT, gói Chrome Web Store, Novel/EPUB và gói kiến thức dùng chung vẫn đang mở. Xem kết quả thử và giới hạn trong [trạng thái dự án](docs/work/STATUS.md).
 

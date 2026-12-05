@@ -24,7 +24,7 @@ Phase 1 is a vertical prototype, not a complete editor or universal browser. Inp
 
 ## Prototype status by task (2026-11-30)
 
-Labels: **Prototype** means code exists in the separate local `runtime/` checkout with partial local evidence. **Proposed** means not built. **Open** means unresolved. Evidence is in [status](STATUS.md) and the [run registry](../quality/EVALUATION.md#run-registry); per-area surveys are indexed in [area reports](areas/README.md).
+Labels: **Prototype** means code exists under `runtime/` with partial verification. **Proposed** means not built. **Open** means unresolved. See [project status](STATUS.md).
 
 | Task | Label | What exists and what is missing |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ These tasks track work that already has Prototype code or that the QA review fou
 | SOURCE-003 | Prototype | MangaDex companion extension and native host (moved from Phase 4; D-020 is a captured requirement) | Verified on more than one browser/OS profile, with page count and order compared against the source and no missing or duplicate pages |
 | CONT-001 | Prototype | Two-link English/Vietnamese intake and chapter continuation with an earlier-only context window | A full chapter translated on a live provider with context, and zero future-chapter records in the prompt |
 | MEMORY-002 | Prototype | Automatic chapter memory from earlier chapters, with exact-quote checks | Automated tests for the `evidence_ids` schema and the earlier-chapter filter, plus a canary check |
-| QA-001 | Proposed | Controlled comparison and standardized run manifests | Same translator and settings with and without memory, a held-out confirmation chapter, manifests per [run registry](../quality/EVALUATION.md#run-registry), and thresholds agreed under O-007 |
+| QA-001 | Proposed | Controlled comparison and standardized run manifests | Same translator and settings with and without memory, a held-out confirmation chapter, manifests following the [evaluation plan](../quality/EVALUATION.md), and thresholds agreed under O-007 |
 
 ### Live verification for SOURCE-003
 

@@ -76,5 +76,3 @@ lastUpdated: true
 | Schema | `doc/wiki/data/related-projects.schema.json` | 全部字段、正则、枚举、必填项与日期格式 |
 | 校验脚本 | `doc/wiki/verify_related_projects.py` | Pydantic 模型、HTTPS URL 校验、`--write-schema` 与 PASS 输出 |
 | 数据治理 | `doc/wiki/data/README.md` | 提交不等于自动发布、人工审核、无商业背书 |
-| 契约 | `doc/wiki/BLUEPRINT.md` 第 9.6 节 | 申请材料清单、官方反馈渠道、收录与下架规则 |
-| 覆盖矩阵 | `doc/wiki/research/phase0-page-coverage-matrix.md` | W104 行与 S00 证据族 |

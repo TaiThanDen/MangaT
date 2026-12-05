@@ -438,4 +438,3 @@ API 通道轮换策略下拉，以及自定义 API 参数的类型和布尔值�
 | 语言与 locale | `desktop_qt_ui/services/translation_service.py`、`desktop_qt_ui/services/i18n_service.py`、`desktop_qt_ui/locales/en_US.json`、`zh_CN.json` | 目标/保留语言与实际双语值 |
 | 工作流 | `desktop_qt_ui/ui/main_page/pages/translation_page.py`、`desktop_qt_ui/ui/main_page/runtime.py` | 九个索引值与 CLI 标志映射 |
 | 编辑器与批量 | `desktop_qt_ui/ui/widgets/property_panel.py`、`desktop_qt_ui/ui/widgets/rich_text_editor_components.py`、`desktop_qt_ui/services/batch_edit_engine.py` | 编辑器复用项、富文本推进和批量条件 |
-| 调查与生成数据 | `doc/wiki/research/phase0-options-i18n-matrix.md`、`doc/wiki/data/i18n.generated.json`、`doc/wiki/data/settings.generated.json` | 选项清单、界面文案与页面映射 |

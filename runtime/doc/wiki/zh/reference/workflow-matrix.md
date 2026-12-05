@@ -125,4 +125,3 @@ lastUpdated: true
 | 核心分派 | `manga_translator/manga_translator.py:504,3399,4236,5206` | 主输出、JSON 写入、模板导出、TXT 导入和九种运行时分派 |
 | 路径/模板 | `manga_translator/utils/path_manager.py:12`; `manga_translator/utils/translation_template.py:10` | 每图工作目录、副文件发现和 `output_format` 回退 |
 | 替换翻译 | `manga_translator/utils/replace_translation.py:128,726` | 双图处理、配对、直接粘贴和输出边界 |
-| 研究资料 | `doc/wiki/research/workflow-matrix-source-evidence.md` | 九个工作流的输入、阶段、输出与未验证清单 |

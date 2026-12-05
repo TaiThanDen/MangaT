@@ -82,7 +82,7 @@ Write canonical records first; enqueue/retry index updates idempotently. Indexes
 
 ## Prototype mapping (observation, not a schema)
 
-The Qt Prototype keeps a local SQLite library and memory store. This table maps what it holds to the conceptual entities above. Names come from a read-only code survey (see [area reports](../work/areas/README.md)) and may change. It does not make any entity Implemented.
+The Qt Prototype keeps a local SQLite library and memory store. This table maps what it holds to the conceptual entities above. Runtime names may change. It does not make any entity Implemented.
 
 | Conceptual entity | Label | Prototype observation |
 | --- | --- | --- |

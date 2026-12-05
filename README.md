@@ -14,7 +14,7 @@ This repo contains the [desktop app](runtime/), [Chrome extension](runtime/manga
 - Read locally cached chapters, switch between available source and translated pages, and resume from the last page. The reader supports single pages, spreads and continuous layouts.
 - Translate a chapter with a provider you configure. The pipeline detects text, runs OCR, translates, removes source lettering and renders translated text.
 - Pair MangaDex editions for comparison and try chapter-aware context for terminology and forms of address. These features are experimental. Some preview and memory operations require Gemini.
-- Keep the library on your computer. The app creates its own SQLite database on first use. The separate Qwen research database is optional and read-only.
+- Keep the library on your computer. The app creates its own SQLite database on first use. An optional local SQLite embedding index is read-only.
 
 The documented starting point is Linux x86-64. MangaT-specific binaries and Chrome Web Store packages are pending. Novel/EPUB support, shared knowledge packs and release-quality translation benchmarks are still open. See the [evidence and limitations](docs/work/STATUS.md).
 

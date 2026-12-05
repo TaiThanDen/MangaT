@@ -93,4 +93,4 @@ Defer graph DB, Redis/Celery, server accounts, mandatory cloud storage, image em
 - Keep keys in a suitable OS-backed credential store, not renderer source or project exports.
 - Review original code, dependencies, fonts, weights, and datasets as separate license inventories.
 
-Primary sources and comparison limitations are in the [reference index](../research/REFERENCES.md). Pending choices are in the [decision register](../decisions/DECISIONS.md).
+Pending choices are in the [decision register](../decisions/DECISIONS.md).
