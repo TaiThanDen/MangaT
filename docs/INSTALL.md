@@ -31,7 +31,7 @@ cd "$mangat_runtime"
 .venv/bin/python -m desktop_qt_ui.main
 ```
 
-[Script cài](../scripts/install_linux.sh) tải đúng [commit runtime được ghim](https://github.com/TaiThanDen/manga-translator-ui/commit/c6cfc549c20e3095857de03944cc1bde82572fb7) và cài các phụ thuộc theo `uv.lock` vào `.venv`. Có thể chạy lại cùng đường dẫn khi lần cài phụ thuộc bị ngắt. Nếu đường dẫn chứa checkout khác hoặc có sửa đổi trong file Git đang theo dõi, dùng một thư mục cài mới. Dùng đường dẫn đã chọn mỗi khi mở app.
+[Script cài](../scripts/install_linux.sh) tải đúng [commit runtime được ghim](https://github.com/TaiThanDen/manga-translator-ui/commit/e70a3924dfbd41c60af126ac37366b6fe7fd8efe) và cài các phụ thuộc theo `uv.lock` vào `.venv`. Có thể chạy lại cùng đường dẫn khi lần cài phụ thuộc bị ngắt. Nếu đường dẫn chứa checkout khác hoặc có sửa đổi trong file Git đang theo dõi, dùng một thư mục cài mới. Dùng đường dẫn đã chọn mỗi khi mở app.
 
 Máy có NVIDIA và driver tương thích có thể chọn `cuda13.0` hoặc `cuda12.6` thay cho `cpu`. Chạy từ repo **MangaT**. Chọn backend CPU nếu không chắc driver hỗ trợ phiên bản nào.
 
@@ -67,7 +67,7 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 2. Để dịch, mở **API Management** trong app và cấu hình trình dịch bạn có quyền sử dụng. Chọn cùng trình dịch trong cấu hình tác vụ. Có thể dùng OpenAI hoặc Gemini nếu tài khoản, model và endpoint hỗ trợ tác vụ đã chọn. Một số thao tác đối chiếu và bộ nhớ trong prototype dùng Gemini.
 3. Trong Reader, chọn ngôn ngữ đích và **Dịch chương**. Khi một trang có bản dịch, bạn có thể chuyển giữa ảnh nguồn và ảnh kết quả. Khi dùng API trực tuyến, nội dung cần xử lý có thể được gửi đến nhà cung cấp đã cấu hình.
 
-Đọc ảnh nguồn đã tải không cần khóa dịch. Giữ khóa trong cài đặt local. [Cấu hình API của runtime](https://github.com/TaiThanDen/manga-translator-ui/blob/c6cfc549c20e3095857de03944cc1bde82572fb7/doc/en/API_CONFIG.md) · [Luồng sử dụng prototype](product/USER_FLOWS.md#mangadex-companion-prototype)
+Đọc ảnh nguồn đã tải không cần khóa dịch. Giữ khóa trong cài đặt local. [Cấu hình API của runtime](https://github.com/TaiThanDen/manga-translator-ui/blob/e70a3924dfbd41c60af126ac37366b6fe7fd8efe/doc/en/API_CONFIG.md) · [Luồng sử dụng prototype](product/USER_FLOWS.md#mangadex-companion-prototype)
 
 ## 5. Thư viện SQLite và DB embedding trên ổ MANGAT
 
