@@ -38,4 +38,4 @@ jobs:
           cache-dependency-glob: runtime/uv.lock
       - run: uv python install 3.12
       - run: uv sync --locked --no-default-groups --group cpu --group test
-      - run: uv run --no-sync python -c "from PyQt6.QtWidgets import QApplication; import pytest; app = QApplication([]); raise SystemExit(pytest.main(['test/test_mangat_native.py', 'test/test_api_ocr_empty_and_cancel.py', 'test/test_file_list_clipboard_paste.py', 'test/test_prompt_preview_selection.py']))"
+      - run: uv run --no-sync python -c "import torch; from PyQt6.QtWidgets import QApplication; import pytest; app = QApplication([]); raise SystemExit(pytest.main(['test/test_mangat_native.py', 'test/test_api_ocr_empty_and_cancel.py', 'test/test_file_list_clipboard_paste.py', 'test/test_prompt_preview_selection.py']))"
