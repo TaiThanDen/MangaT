@@ -1,11 +1,13 @@
 MangaT
 Copyright 2026 MangaT contributors
 
-This repository currently contains original project documentation and a
-documentation validation utility. Original contributions are distributed
-under the Apache License, Version 2.0.
+Original documentation and top-level tools are distributed under Apache-2.0.
+The Qt application, companion extension, native host and runtime tools in
+runtime/ are distributed under GPL-3.0. See runtime/LICENSE.txt.
 
-Research links identify external projects and publications; they do not imply
-endorsement or inclusion of those projects' code, assets, fonts, datasets,
-dictionary files, or model weights. Future third-party integrations must retain
-their own notices and applicable license information.
+The runtime was adapted from hgmzhn/manga-translator-ui and imported from the
+TaiThanDen fork at commit 56208d948fa6d5e44e89406013f8cb06273d6200.
+Original history and contributor records:
+https://github.com/TaiThanDen/manga-translator-ui/commit/56208d948fa6d5e44e89406013f8cb06273d6200
+
+Third-party components retain their own notices and terms.

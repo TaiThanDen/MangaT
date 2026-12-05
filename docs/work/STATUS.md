@@ -1,10 +1,10 @@
 # Project status
 
-Updated: 2026-12-03.
+Updated: 2026-12-05.
 
 ## Current state
 
-MangaT is documentation-first with a separate Qt Prototype. This repository contains project documents, a Linux source installer and standalone research utilities. The app, Chrome companion and native host are published as source in the [runtime fork](https://github.com/TaiThanDen/manga-translator-ui). Follow the [installation guide](../INSTALL.md) for the pinned Linux build. It uses a local SQLite library and supports configured providers. A MangaT binary release, hosted service, default provider, bundled research database and release benchmark are still pending.
+The Qt prototype, Chrome companion, native host, installer and documents live in this repository. Follow the [Linux guide](../INSTALL.md) to install from `runtime/`. The [embedding starter](../../runtime/embedding/README.md) builds a small local index from original sample dialogue. It uses a local SQLite library and supports configured providers. A MangaT binary release, hosted service, default provider, bundled research database and release benchmark are still pending.
 
 Labels: **Prototype** (code plus partial local evidence), **Proposed**, **Open**. None of these is Implemented.
 
@@ -78,7 +78,7 @@ The continuation Prototype (code in the separate `runtime/` checkout, not a rele
 - Automated tests for the `evidence_ids` schema and the earlier-chapter (`known_from`) filter.
 - Checks for numerals, new aliases and syllable breaks before lettering.
 - Standardized run manifests that include time, request/token counts and errors.
-- Pilot thresholds for G1-G10 (O-007) and the decision on how to manage the `runtime/` checkout (O-011). See [pilot results](../quality/EVALUATION.md#qt-continuation-pilot).
+- Pilot thresholds for G1-G10 (O-007). See [pilot results](../quality/EVALUATION.md#qt-continuation-pilot).
 
 ## Verification boundary
 

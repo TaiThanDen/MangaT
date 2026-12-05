@@ -1,0 +1,41 @@
+name: MangaT tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_docs.py
+      - run: bash -n scripts/install_linux.sh && bash -n runtime/Unix-Install-or-Update.sh
+      - run: |
+          for script in runtime/mangat_extension/*.js; do node --check "$script"; done
+          python3 -m json.tool runtime/mangat_extension/manifest.json >/dev/null
+
+  runtime:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: runtime
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.33"
+          enable-cache: true
+          cache-dependency-glob: runtime/uv.lock
+      - run: uv python install 3.12
+      - run: uv sync --locked --no-default-groups --group cpu --group test
+      - run: uv run --no-sync python -c "import torch; from PyQt6.QtWidgets import QApplication; import pytest; app = QApplication([]); raise SystemExit(pytest.main(['test/test_mangat_native.py', 'test/test_api_ocr_empty_and_cancel.py', 'test/test_file_list_clipboard_paste.py', 'test/test_prompt_preview_selection.py']))"

@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "saved_at": "2026-03-05T22:47:17",
+  "locale": "zh_CN",
+  "tabs": [
+    {
+      "id": "tab_custom_1",
+      "title": "General",
+      "marked": false,
+      "items": [
+        {
+          "kind": "divider",
+          "title": "Performance"
+        },
+        "cli.use_gpu",
+        "cli.disable_onnx_gpu",
+        "app.unload_models_after_translation",
+        {
+          "kind": "divider",
+          "title": "Batch processing"
+        },
+        "cli.batch_size",
+        "cli.reader_adaptive_batch",
+        "cli.batch_concurrent",
+        {
+          "kind": "divider",
+          "title": "Output files"
+        },
+        "cli.format",
+        "cli.overwrite",
+        "cli.skip_no_text",
+        "cli.save_text",
+        "cli.save_quality",
+        "cli.save_to_source_dir",
+        "cli.export_editable_psd",
+        "cli.psd_script_only",
+        {
+          "kind": "divider",
+          "title": "Errors and diagnostics"
+        },
+        "cli.attempts",
+        "cli.ignore_errors",
+        "cli.verbose",
+        "use_custom_api_params"
+      ]
+    },
+    {
+      "id": "tab_resources",
+      "title": "Resource Protection",
+      "items": [
+        "cli.resource_protection",
+        "cli.resource_cpu_percent",
+        "cli.resource_ram_percent",
+        "cli.resource_vram_percent"
+      ]
+    },
+    {
+      "id": "tab_custom_7",
+      "title": "Detection",
+      "marked": false,
+      "items": [
+        "detector.detector",
+        "detector.import_yolo_labels",
+        "detector.use_yolo_obb",
+        "detector.use_sfx_filter",
+        "detector.sfx_filter_include_bubble_text",
+        "detector.min_box_area_ratio",
+        {
+          "kind": "divider",
+          "title": "Advanced"
+        },
+        "detector.detection_size",
+        "detector.det_rearrange_min_effective_short_side",
+        "detector.text_threshold",
+        "detector.box_threshold",
+        "detector.unclip_ratio",
+        "detector.yolo_obb_conf",
+        "detector.yolo_obb_overlap_threshold"
+      ]
+    },
+    {
+      "id": "tab_custom_5",
+      "title": "OCR",
+      "marked": false,
+      "items": [
+        "ocr.ocr",
+        "ocr.use_hybrid_ocr",
+        "ocr.secondary_ocr",
+        "ocr.ai_ocr_prompt_path",
+        "ocr.ai_ocr_concurrency",
+        "ocr.ocr_vl_language_hint",
+        "ocr.ocr_vl_custom_prompt",
+        "ocr.use_model_bubble_filter",
+        "ocr.min_text_length",
+        "ocr.ignore_bubble",
+        "ocr.merge_special_require_full_wrap",
+        "ocr.model_bubble_overlap_threshold",
+        "filter_text_enabled",
+        {
+          "kind": "divider",
+          "title": "Advanced"
+        },
+        "ocr.prob",
+        "ocr.merge_gamma",
+        "ocr.merge_sigma",
+        "ocr.merge_edge_ratio_threshold"
+      ]
+    },
+    {
+      "id": "tab_custom_2",
+      "title": "Translation",
+      "marked": false,
+      "items": [
+        "translator.translator",
+        "translator.target_lang",
+        "translator.keep_lang",
+        "translator.enable_streaming",
+        "translator.no_text_lang_skip",
+        "translator.extract_glossary",
+        "translator.max_requests_per_minute",
+        "translator.remove_trailing_period",
+        "cli.context_size",
+        "translator.convert_to_traditional",
+        "translator.convert_to_simplified"
+      ]
+    },
+    {
+      "id": "tab_custom_3",
+      "title": "Inpainting",
+      "marked": false,
+      "items": [
+        "inpainter.inpainter",
+        "mask_dilation_offset",
+        "ocr.limit_mask_dilation_to_bubble_mask",
+        "ocr.use_model_bubble_repair_intersection",
+        "inpainter.solid_fill_pure_bubbles",
+        "inpainter.per_block_inpainting",
+        {
+          "kind": "divider",
+          "title": "Advanced"
+        },
+        "inpainter.blur_radius",
+        "inpainter.inpainting_size",
+        "inpainter.inpainting_precision",
+        "kernel_size",
+        "inpainter.force_use_torch_inpainting"
+      ]
+    },
+    {
+      "id": "tab_custom_4",
+      "title": "Typesetting",
+      "marked": false,
+      "items": [
+        "render.renderer",
+        "render.font_family",
+        "render.disable_system_fonts",
+        "render.ai_renderer_prompt_path",
+        "render.ai_renderer_concurrency",
+        "render.alignment",
+        "render.semantic_linebreak",
+        "render.remove_linebreak_punctuation",
+        "render.disable_auto_wrap",
+        "render.optimize_line_breaks",
+        "render.strict_smart_scaling",
+        "render.balloon_fill_mask_layout",
+        "render.check_br_and_retry",
+        "render.stroke_width",
+        "render.disable_font_border",
+        "render.center_text_in_bubble",
+        "render.font_size_offset",
+        "render.font_size_minimum",
+        "render.direction",
+        "render.uppercase",
+        "render.lowercase",
+        "render.no_hyphenation",
+        "render.bubble_layout_english",
+        "render.font_color",
+        "render.line_spacing",
+        "render.letter_spacing",
+        "render.font_size",
+        "render.rtl",
+        "render.layout_mode",
+        "render.max_font_size",
+        "render.font_scale_ratio"
+      ]
+    },
+    {
+      "id": "tab_custom_6",
+      "title": "Mode Specific",
+      "marked": false,
+      "items": [
+        {
+          "kind": "divider",
+          "title": "Text Export"
+        },
+        "cli.export_from_local_json",
+        {
+          "kind": "divider",
+          "title": "Replace Translation"
+        },
+        "render.enable_template_alignment",
+        "render.paste_mask_dilation_pixels",
+        {
+          "kind": "divider",
+          "title": "Upscaling"
+        },
+        "upscale.upscaler",
+        "upscale.upscale_ratio",
+        "upscale.tile_size",
+        "upscale.revert_upscaling",
+        {
+          "kind": "divider",
+          "title": "Colorization"
+        },
+        "colorizer.colorizer",
+        "colorizer.ai_colorizer_prompt_path",
+        "colorizer.ai_colorizer_history_pages",
+        "colorizer.colorization_size",
+        "colorizer.denoise_sigma"
+      ]
+    }
+  ],
+  "unassigned": [],
+  "Render": "Render"
+}

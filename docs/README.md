@@ -1,6 +1,6 @@
 # Documentation router
 
-Updated: 2026-12-03. This documentation-first repository links to the separate, source-installable Qt Prototype. Start with the [Linux installation guide](INSTALL.md) or consult [status](work/STATUS.md) for the current implementation and evidence.
+Updated: 2026-12-05. The [Qt desktop prototype](../runtime/), Chrome companion and documentation live in this repository. Start with the [Linux installation guide](INSTALL.md) or consult [status](work/STATUS.md) for the current implementation and evidence.
 
 Read this router, [project status](work/STATUS.md), and [product overview](product/OVERVIEW.md) first. Then read only the relevant row.
 
@@ -38,4 +38,4 @@ The earlier architecture study predates later clarifications. The feature requir
 - A proposed technology or a researched upstream is not installed, benchmarked, or forked by implication.
 - Keep third-party claims attributed and date the research; external docs can change.
 - Do not include private local paths, personal screenshots, source content, or credentials in public documentation.
-- Markdown is the project-document format for this task. Word/PDF artifacts are not included. Application code is not part of this repository's tracked files. It lives in the separate `runtime/` checkout (see O-011).
+- Markdown is the project-document format for this task. Word/PDF artifacts are not included. The app, companion and native host are tracked under `runtime/` (see O-011).

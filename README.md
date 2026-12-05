@@ -1,15 +1,12 @@
 # MangaT
 
-[Tiếng Việt](README.vi.md) · [Linux installation](docs/INSTALL.md) · [Runtime source](https://github.com/TaiThanDen/manga-translator-ui) · [Project status](docs/work/STATUS.md)
+[Tiếng Việt](README.vi.md) · [Linux installation](docs/INSTALL.md) · [Runtime source](runtime/) · [Project status](docs/work/STATUS.md)
 
 MangaT is an open-source desktop reader for AI-assisted manga translation. Its goal is to let readers import a chapter, choose a language, and keep reading while MangaT handles OCR, translation and lettering. A local library keeps source pages, reading progress, translations and story context together.
 
-**Status · Source-installable Qt prototype.** The project has two GitHub repositories.
+**Status · Source-installable Qt prototype.**
 
-| Repository | What you get |
-| --- | --- |
-| [TaiThanDen/MangaT](https://github.com/TaiThanDen/MangaT) | Project documentation, Linux source installer, research tools and metadata catalogs. |
-| [TaiThanDen/manga-translator-ui](https://github.com/TaiThanDen/manga-translator-ui) | Python/Qt desktop app, translation pipeline, Chrome extension in [mangat_extension/](https://github.com/TaiThanDen/manga-translator-ui/tree/main/mangat_extension), and local native messaging host. |
+This repo contains the [desktop app](runtime/), [Chrome extension](runtime/mangat_extension/), [documentation](docs/README.md) and [starter embedding data and builder](runtime/embedding/README.md).
 
 ## What you can try
 
@@ -28,15 +25,14 @@ Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). U
 ```bash
 git clone https://github.com/TaiThanDen/MangaT.git
 cd MangaT
-mangat_runtime="${XDG_DATA_HOME:-$HOME/.local/share}/mangat-runtime"
-bash scripts/install_linux.sh "$mangat_runtime"
-cd "$mangat_runtime"
+bash scripts/install_linux.sh
+cd runtime
 .venv/bin/python -m desktop_qt_ui.main
 ```
 
 For the Chrome companion, run `.venv/bin/python desktop_qt_ui/mangat_native.py --register-chrome` from the runtime folder. In Chrome, open `chrome://extensions`, enable Developer mode, and load the runtime's `mangat_extension/` directory with **Load unpacked**. The app accepts MangaDex links directly if you skip the extension. [Chrome extension setup](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
-The [installation guide](docs/INSTALL.md) covers system dependencies, GPU selection, first use, provider setup, and how to read a compatible Qwen SQLite index you already have. GitHub supplies the app and extension code. Model downloads and provider setup are separate. The research database on the project's MANGAT drive is local and has no public download.
+The [Linux guide](docs/INSTALL.md) covers GPU setup, the first import and translation, and a starter SQLite embedding index you can build locally with a configured Qwen provider. Model weights are obtained separately.
 
 ## Documentation and contributing
 
@@ -49,4 +45,4 @@ Run `python3 scripts/check_docs.py` and `git diff --check` for documentation cha
 
 ## Licensing and data
 
-This repository uses [Apache-2.0](LICENSE) for original contributions. The runtime fork uses [GPL-3.0](https://github.com/TaiThanDen/manga-translator-ui/blob/main/LICENSE.txt). Third-party models, fonts, dictionaries and datasets retain their own terms. The repositories exclude personal libraries, provider credentials, browser sessions, and manga pages and translations acquired for research. [Data sources and permissions](docs/data/SOURCES.md)
+This repository uses [Apache-2.0](LICENSE) for original contributions. The runtime uses [GPL-3.0](runtime/LICENSE.txt). Third-party models, fonts, dictionaries and datasets retain their own terms. The repositories exclude personal libraries, provider credentials, browser sessions, and manga pages and translations acquired for research. [Data sources and permissions](docs/data/SOURCES.md)
