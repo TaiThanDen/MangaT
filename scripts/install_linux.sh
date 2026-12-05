@@ -2,7 +2,7 @@
 set -euo pipefail
 
 runtime_url=https://github.com/TaiThanDen/manga-translator-ui.git
-runtime_revision=9835162372a386d1a40756a958ac6aa58db2bcea
+runtime_revision=e70a3924dfbd41c60af126ac37366b6fe7fd8efe
 
 if [[ ${1:-} == --help ]]; then
     printf 'Usage: bash scripts/install_linux.sh [runtime-directory] [cpu|cuda13.0|cuda12.6]\n'
