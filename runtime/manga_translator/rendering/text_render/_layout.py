@@ -291,9 +291,10 @@ def _rich_vertical_layout_geometry(
     ))
     # A rasterized glyph can overhang by one pixel on only one end of a
     # centered slot. Balance that border while preserving deliberate offsets.
-    edge_pixel = min(1, max(top_extra, bottom_extra))
-    top_extra = max(top_extra, edge_pixel) + blur_pad
-    bottom_extra = max(bottom_extra, edge_pixel) + blur_pad
+    if abs(top_extra - bottom_extra) == 1:
+        top_extra = bottom_extra = max(top_extra, bottom_extra)
+    top_extra += blur_pad
+    bottom_extra += blur_pad
     return {
         "spacing_x": int(spacing_x),
         "body_width": int(body_width),
