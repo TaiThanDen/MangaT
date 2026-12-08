@@ -80,6 +80,35 @@ Reports distinguish design estimates, documentation claims, prototype observatio
 
 For each run, record the build, environment, steps, and actual result in the PR verification table. Use synthetic pages and an isolated library. Check Windows desktop behavior on the packaged app and record the animation backend where relevant.
 
+### Windows GitHub Actions
+
+| Run | Revision tested | Windows result |
+| --- | --- | --- |
+| [Runtime fork Tests #3](https://github.com/TaiThanDen/manga-translator-ui/actions/runs/47380668843/job/145207598116) | Runtime `9f8108bb`, completed 2026-12-04 at 23:56 Vietnam time | **Pass.** 925 passed, 5 skipped, 6 warnings. Python 3.12.13, CPU, Qt offscreen. |
+| [MangaT PR #2, runtime job](https://github.com/TaiThanDen/MangaT/actions/runs/47516160028/job/145662056516) | GitHub PR test merge `b81cca5` for head `c32754bd`, completed 2026-12-05 Vietnam time | **Pass.** 87 passed. Python 3.12.13, CPU, Qt offscreen. |
+| [MangaT main, runtime job](https://github.com/TaiThanDen/MangaT/actions/runs/47959815611/job/147118978038) | MangaT `1d5a4bbd`, completed 2026-12-08 Vietnam time | **Pass.** 88 passed. The selected tests cover the native host, API/OCR error and cancellation handling, file-list clipboard paste, and prompt preview selection. Python 3.12, CPU, Qt offscreen. |
+| [MangaT PR #3, first full Windows run](https://github.com/TaiThanDen/MangaT/actions/runs/47995725588/job/147238467689) | PR head `c999d7c`, 2026-12-08 Vietnam time | **Fail.** pytest collected 1,012 tests. Continuation and lettering reported failures. The process exited during Reader UI before pytest printed totals. |
+| [MangaT PR #3, isolated Windows groups](https://github.com/TaiThanDen/MangaT/actions/runs/47997051281/job/147242866122) | PR head `8b1a96b`, 2026-12-08 Vietnam time | **Fail.** All 1,012 tests reached a result across three groups. 1,003 passed, 5 skipped, 4 failed, excluding subtest counts. Reader UI had 58 passed and 1 skipped. |
+
+The [runtime fork workflow](https://github.com/TaiThanDen/manga-translator-ui/blob/aded1be44034ea1d553beb5de709c15b6939ffe5/.github/workflows/tests.yml) runs `pytest test` on Windows with CPU dependencies and Qt offscreen. The [MangaT repository workflow](https://github.com/TaiThanDen/MangaT/blob/1d5a4bbd70a41434760d5b23ebd97ebb4c850d54/.github/workflows/tests.yml) selects four test files on Windows. As of 2026-12-08, the GitHub run lookup for fork main `aded1be4` returned no runs for push, pull request, or manual dispatch. The historical fork pass applies to its recorded revision. The working-tree wave and window patches exercised in the VM require evidence from their own revision.
+
+The proposed [full-suite workflow](https://github.com/TaiThanDen/MangaT/pull/3) runs every test module. It isolates the Reader UI process and runs the remaining groups even when an earlier group fails. The second run identified a SQLite fixture handle left open, a neighboring-lettering pixel mismatch, and two vertical typography assertions. The PR closes the SQLite fixture handle explicitly. Review the rendering failures on Windows using the same fonts and fixtures before changing their assertions.
+
+### Windows desktop checks
+
+Use the Windows 11 VM for desktop and Chrome integration checks, and a Windows PC with the intended GPU and drivers for hardware acceleration. For each run, record the revision, Windows build, display scaling, rendering backend, and whether it was a VM or a physical PC.
+
+| Area | Evidence from Windows | Check on the next build |
+| --- | --- | --- |
+| Launch, packaging, and general UI | The source-installed VM app opened. In a 900 px window, the Reader artwork and translation button remained visible in both themes at Qt scale factors 1.0 and 1.25. Windows display scaling stayed at 100%. | On a clean Windows profile, launch the intended distribution and verify the app shortcut, native file dialogs, drag and drop, scrolling, and Windows display scaling at 125%. Repeat after an update. |
+| Reader and shortcuts | The VM verified single page, double page, vertical and horizontal strips, RTL navigation, F11 and Esc returning to the same page. The page-turn animation was visible and completed on the next page at Qt scale 1.25. | Verify focus after native dialogs and remapped shortcuts after restart. |
+| Translation wave and focus | A Windows 11 QEMU run at 100% with Qt WebEngine/SwiftShader showed the original wave followed by **Working** on a three-page fixture with a simulated translation worker. On the first run Qt recorded deactivate, hide, show and activate events without entering the minimized state. The second run had none of these events. | Investigate the first-use hide/show. Recheck the translated-page reveal and reduced motion on Windows. The Qt fallback was verified separately on an earlier VM build. |
+| Stop and restart translation | CI covers selected cancellation cases. No matched Windows/Ubuntu desktop timing was completed. | Use the same chapter, CPU configuration, and processing stage on both systems. Measure from **Stop** to an accepted restart and record whether the task was in detection, OCR, or a provider request. Confirm already-saved pages can be resumed. |
+| Chrome extension and local library | Chrome sent two fixture images to the VM library and Reader opened both. On Comix, the popup connected and recognized chapter links. | Check fresh host registration, one real chapter import, multi-chapter download, retry, and duplicate import. Check a Windows library path containing spaces or Vietnamese characters and verify reading progress after restart. |
+| Translation and GPU | The Windows CI jobs ran with CPU dependencies. | Verify a configured provider can translate a Reader chapter and a single image, then record the OCR, inpainting, and export result. On a physical Windows PC, check the original wave with the installed graphics driver and verify CUDA/ONNX where supported. |
+
+### Regression cases
+
 | Area | Check |
 | --- | --- |
 | Chapter translation and CUDA | Simulate memory pressure and an OOM. The batch shrinks, the affected page retries on CPU, and later pages can use the GPU. Resume from checkpoints with the same inputs and invalidate them after input changes. |
