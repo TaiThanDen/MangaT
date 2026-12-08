@@ -29,6 +29,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"
+      PYTHONFAULTHANDLER: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v7
@@ -38,4 +39,19 @@ jobs:
           cache-dependency-glob: runtime/uv.lock
       - run: uv python install 3.12
       - run: uv sync --locked --no-default-groups --group cpu --group test
-      - run: uv run --no-sync python -c "import torch; from PyQt6.QtWidgets import QApplication; import pytest; app = QApplication([]); raise SystemExit(pytest.main(['test/test_mangat_native.py', 'test/test_api_ocr_empty_and_cancel.py', 'test/test_file_list_clipboard_paste.py', 'test/test_prompt_preview_selection.py']))"
+      - name: Run all other runtime tests
+        run: >-
+          uv run --no-sync python -m pytest test -ra --durations=20
+          --ignore=test/test_mangat_reader_ui.py
+          --ignore=test/test_mangat_continuation.py
+          --ignore=test/test_mangat_reader_lettering.py
+
+      - name: Run continuation and lettering tests
+        if: ${{ !cancelled() }}
+        run: >-
+          uv run --no-sync python -m pytest -vv --tb=short -ra
+          test/test_mangat_continuation.py test/test_mangat_reader_lettering.py
+
+      - name: Run Reader UI tests
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync python -m pytest -vv --tb=short -ra test/test_mangat_reader_ui.py

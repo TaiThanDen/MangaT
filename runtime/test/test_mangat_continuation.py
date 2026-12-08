@@ -722,6 +722,7 @@ class ContinuationTest(unittest.TestCase):
     def test_scene_retrieval_uses_other_works_and_reaches_the_prompt(self):
         import logging
         import sqlite3
+        from contextlib import closing
 
         import numpy as np
 
@@ -733,7 +734,7 @@ class ContinuationTest(unittest.TestCase):
         path = store.ROOT / "research.sqlite3"
         direction = np.zeros((1, 512), dtype="<f4")
         direction[0, 0] = 1
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.executescript("""
                 CREATE TABLE vec_turn_map(vec_rowid, turn_id, work_id, language, pronoun_pair, tone);
                 CREATE TABLE vec_turns_rowids(chunk_id, chunk_offset);
