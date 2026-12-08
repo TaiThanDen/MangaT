@@ -46,7 +46,8 @@ class NativeCase(unittest.TestCase):
         runtime = self.tmp / "runtime"
         (runtime / "mangat_extension").mkdir(parents=True)
         (runtime / "mangat_extension/manifest.json").write_text(
-            json.dumps({"key": base64.b64encode(KEY).decode()}))
+            json.dumps({"key": base64.b64encode(KEY).decode(), "name": "MangaT · Gửi truyện"},
+                       ensure_ascii=False), encoding="utf-8")
         for target, value in ((native, "RUNTIME"), (store, "ROOT")):
             patcher = mock.patch.object(target, value, runtime if value == "RUNTIME" else self.tmp / "lib")
             patcher.start()
@@ -291,6 +292,38 @@ class BrowserCaptureTests(NativeCase):
         capture["source"] = source + "?session=untrusted"
         with mock.patch.object(native, "write_reply"), self.assertRaises(ValueError):
             self.run_handle(b"".join(map(frame, (capture, chunk, page, finish))))
+
+    def test_recapture_updates_legacy_title_and_cover_without_replacing_chapter(self):
+        from PIL import Image
+
+        capture, chunk, page, finish = self.capture_frames()
+        capture = dict(capture, mode="rendered", source="https://reader.example/manga/chapter-11")
+        image = io.BytesIO()
+        Image.new("RGB", (200, 300), "blue").save(image, "JPEG")
+        cover = base64.b64encode(image.getvalue()).decode()
+
+        def receive(**metadata):
+            packets = (capture, chunk, page, dict(finish, **metadata))
+            with mock.patch.object(native, "write_reply"):
+                return self.run_handle(b"".join(map(frame, packets)))[0]
+
+        self.assertEqual(receive(), {"ok": True, "pages": 1})
+        with store.database() as db:
+            db.execute("UPDATE works SET title='Ga Đêm · Ảnh từ tab'")
+            db.execute("UPDATE chapters SET resume=8")
+            original = tuple(db.execute("SELECT id, work, pages, resume FROM chapters").fetchone())
+
+        self.assertEqual(receive(cover=cover), {"ok": True, "pages": 1})
+        self.assertEqual(receive(cover="invalid"), {"ok": True, "pages": 1})
+        with store.database() as db:
+            work, = db.execute("SELECT id, title, cover, original_lang FROM works").fetchall()
+            chapter, = db.execute("SELECT id, work, pages, resume FROM chapters").fetchall()
+        self.assertEqual(work["title"], "Ga Đêm")
+        self.assertIsNone(work["original_lang"])
+        path = Path(work["cover"])
+        self.assertEqual(path.parent, store.ROOT / "covers" / work["id"])
+        self.assertEqual(path.read_bytes(), image.getvalue())
+        self.assertEqual(tuple(chapter), original)
 
     def test_reader_batch_groups_catalog_chapters_and_keeps_completed_jobs(self):
         series = "https://reader.example/manga/abc"
