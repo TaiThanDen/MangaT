@@ -311,6 +311,9 @@ class TranslationOverlay(QWidget):
                 else:
                     painter.drawPixmap(QRectF(effect.bounds), effect.pixmap, QRectF(effect.source))
                 painter.drawImage(effect.bounds, self.egl_wave.image)
+            elif self.web_wave and key in self.web_wave.active:
+                # Keep the page sharp while the original wave prepares and plays.
+                painter.drawPixmap(QRectF(effect.bounds), effect.pixmap, QRectF(effect.source))
             else:
                 self.paint_page(painter, effect, now)
             painter.restore()
