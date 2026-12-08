@@ -345,6 +345,12 @@ def main():
     
     # Share the Reader's rendering context with the lazily imported WebEngine.
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+    if os.environ.get("MANGAT_WAVE_SOFTWARE") == "1":
+        # The bundled effects can use the original shader in GPU-less test VMs.
+        os.environ.setdefault(
+            "QTWEBENGINE_CHROMIUM_FLAGS",
+            "--use-gl=angle --use-angle=swiftshader --disable-gpu-compositing",
+        )
     # 1. 创建 QApplication 实例
     app = QApplication(sys.argv)
     app.setApplicationName("Manga Translator UI")

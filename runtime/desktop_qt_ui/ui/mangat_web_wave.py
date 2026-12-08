@@ -49,6 +49,7 @@ class WebWave(QObject):
             self.owner.installEventFilter(self)
         self.view = QWebEngineView(self.host if self.host is not None else overlay)
         self.view.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.view.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.view.page().setBackgroundColor(QColor(Qt.GlobalColor.transparent))
         self.position_view()
