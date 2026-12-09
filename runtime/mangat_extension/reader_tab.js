@@ -300,57 +300,62 @@ const MTReader = (() => {
           node = found && candidates[found.index];
         } while (!node && location.href === target.url && performance.now() < deadline);
       }
+      const readURL = async address => {
+        try {
+          const response = await fetch(address.href, {
+            credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(20000)
+          });
+          if (address.origin === location.origin && [401, 403].includes(response.status)) {
+            return {error: 'Trang chưa cấp quyền đọc ảnh. Kiểm tra đăng nhập và quyền đọc chương trong tab.'};
+          }
+          if (!response.ok || !response.body) return {error: 'Máy chủ ảnh trả HTTP ' + response.status + '.'};
+          const stream = response.body.getReader();
+          const chunks = [];
+          let total = 0;
+          try {
+            for (;;) {
+              const item = await stream.read();
+              if (item.done) break;
+              total += item.value.length;
+              if (total > MAX_BYTES) return {error: 'Ảnh vượt giới hạn 24 MiB.'};
+              chunks.push(item.value);
+            }
+          } finally {
+            await stream.cancel().catch(() => {});
+          }
+          return {blob: new Blob(chunks)};
+        } catch {
+          return {error: 'Trình duyệt không đọc được ảnh này từ trang.'};
+        }
+      };
       const exportPage = async () => {
         if (location.href !== target.url) return null;
         if (!node && !cached?.url) return {error: 'Không tìm lại được ảnh đã quét trong tab.'};
-        const canvas = node?.tagName === 'CANVAS' ? node : document.createElement('canvas');
-        let blob;
-        try {
-          const url = detected?.url || cached?.url;
-          if (!node || target.comixChapter) throw new Error('Read the scanned image URL');
-          if (url && (!node.complete || url !== (node.currentSrc || node.src) ||
-              node.naturalWidth < 240 || node.naturalHeight < 240)) throw new Error('Image pending');
-          if ((node.naturalWidth || node.width) * (node.naturalHeight || node.height) > 32_000_000) {
-            return {error: 'Ảnh vượt giới hạn kích thước.'};
-          }
-          if (node !== canvas) {
-            canvas.width = node.naturalWidth;
-            canvas.height = node.naturalHeight;
-            canvas.getContext('2d').drawImage(node, 0, 0);
-          }
-          blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-        } catch {
-          if (node === canvas) return {error: 'Trang đọc không cho xuất ảnh đã hiển thị.'};
-          const address = webURL(detected?.url || cached?.url || node?.currentSrc || node?.src);
-          if (!address) {
-            return {error: 'Trang đọc không cho xuất ảnh đã hiển thị.'};
-          }
+        const url = detected?.url || cached?.url;
+        const address = webURL(url || node?.currentSrc || node?.src);
+        // Use the same source bytes whether or not a scanned image is still mounted.
+        const fromURL = cached?.url && address ? await readURL(address) : null;
+        let blob = fromURL?.blob;
+        if (!blob && node && !target.comixChapter && (!url ||
+            node.complete && url === (node.currentSrc || node.src) &&
+            node.naturalWidth >= 240 && node.naturalHeight >= 240)) {
           try {
-            const response = await fetch(address.href, {
-              credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(20000)
-            });
-            if (address.origin === location.origin && [401, 403].includes(response.status)) {
-              return {error: 'Trang chưa cấp quyền đọc ảnh. Kiểm tra đăng nhập và quyền đọc chương trong tab.'};
+            if ((node.naturalWidth || node.width) * (node.naturalHeight || node.height) > 32_000_000) {
+              return {error: 'Ảnh vượt giới hạn kích thước.'};
             }
-            if (!response.ok || !response.body) return {error: 'Máy chủ ảnh trả HTTP ' + response.status + '.'};
-            const stream = response.body.getReader();
-            const chunks = [];
-            let total = 0;
-            try {
-              for (;;) {
-                const item = await stream.read();
-                if (item.done) break;
-                total += item.value.length;
-                if (total > MAX_BYTES) return {error: 'Ảnh vượt giới hạn 24 MiB.'};
-                chunks.push(item.value);
-              }
-            } finally {
-              await stream.cancel().catch(() => {});
+            const canvas = node.tagName === 'CANVAS' ? node : document.createElement('canvas');
+            if (node !== canvas) {
+              canvas.width = node.naturalWidth;
+              canvas.height = node.naturalHeight;
+              canvas.getContext('2d').drawImage(node, 0, 0);
             }
-            blob = new Blob(chunks);
-          } catch {
-            return {error: 'Trình duyệt không đọc được ảnh này từ trang.'};
-          }
+            blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+          } catch { /* Browser origin rules may restrict canvas export. */ }
+        }
+        if (!blob) {
+          const result = fromURL || (address && await readURL(address));
+          if (!result?.blob) return {error: result?.error || 'Trang đọc không cho xuất ảnh đã hiển thị.'};
+          blob = result.blob;
         }
         if (!blob?.size || blob.size > MAX_BYTES) return {error: 'Không đọc được ảnh hoặc ảnh vượt 24 MiB.'};
         const data = await new Promise((resolve, reject) => {
