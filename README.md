@@ -1,10 +1,12 @@
 # MangaT
 
+**[Download for Windows](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Setup-x64.exe)** · **[Download for Ubuntu](https://github.com/TaiThanDen/MangaT/releases/latest/download/mangat_amd64.deb)** · **[Download Chrome extension](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Chrome.zip)**
+
 [Tiếng Việt](README.vi.md) · [Linux installation](docs/INSTALL.md) · [Runtime source](runtime/) · [Project status](docs/work/STATUS.md)
 
 MangaT is an open-source desktop reader for AI-assisted manga translation. Its goal is to let readers import a chapter, choose a language, and keep reading while MangaT handles OCR, translation and lettering. A local library keeps source pages, reading progress, translations and story context together.
 
-**Status · Source-installable Qt prototype.**
+**Status · Qt prototype with CPU installers for Windows and Ubuntu.**
 
 This repo contains the [desktop app](runtime/), [Chrome extension](runtime/mangat_extension/), [documentation](docs/README.md) and [starter embedding data and builder](runtime/embedding/README.md).
 
@@ -16,9 +18,15 @@ This repo contains the [desktop app](runtime/), [Chrome extension](runtime/manga
 - Pair MangaDex editions for comparison and try chapter-aware context for terminology and forms of address. These features are experimental. Some preview and memory operations require Gemini.
 - Keep the library on your computer. The app creates its own SQLite database on first use. An optional local SQLite embedding index is read-only.
 
-The documented starting point is Linux x86-64. MangaT-specific binaries and Chrome Web Store packages are pending. Novel/EPUB support, shared knowledge packs and release-quality translation benchmarks are still open. See the [evidence and limitations](docs/work/STATUS.md).
+The Chrome ZIP is available as an unpacked extension. Novel/EPUB support, shared knowledge packs and release-quality translation benchmarks are still open. See the [evidence and limitations](docs/work/STATUS.md).
 
-## Quick start on Linux
+## Install the release
+
+- **Windows 11 x64** · open `MangaT-Setup-x64.exe`. Setup adds MangaT to Start and offers a desktop shortcut.
+- **Ubuntu Desktop x64** · run `sudo apt install ./mangat_amd64.deb` from your download folder. Open **MangaT** from the applications menu.
+- **Chrome** · install the desktop app first to register its connection. Extract `MangaT-Chrome.zip`, open `chrome://extensions`, enable **Developer mode**, and select the `MangaT-Chrome` folder with **Load unpacked**.
+
+## Build from source on Linux
 
 Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). Use the CPU setup first if you have no supported NVIDIA environment.
 
