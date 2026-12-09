@@ -73,16 +73,18 @@ jobs:
           if ($LASTEXITCODE) { throw 'Bundle staging failed' }
           $bundle = Join-Path $output 'bundle'
           $csc = Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-          & $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll "/win32icon:$bundle/runtime/desktop_qt_ui/ui/icons/icon.ico" "/out:$bundle/MangaT.exe" scripts/distribution/WindowsLauncher.cs
+          $launcher = (Resolve-Path 'scripts\distribution\WindowsLauncher.cs').Path
+          $icon = Join-Path $bundle 'runtime\desktop_qt_ui\ui\icons\icon.ico'
+          & $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll "/win32icon:$icon" "/out:$bundle/MangaT.exe" $launcher
           if ($LASTEXITCODE) { throw 'App launcher compilation failed' }
-          & $csc /nologo /target:exe /platform:x64 /define:NATIVE_HOST /reference:System.Windows.Forms.dll "/out:$bundle/MangaTChromeHost.exe" scripts/distribution/WindowsLauncher.cs
+          & $csc /nologo /target:exe /platform:x64 /define:NATIVE_HOST /reference:System.Windows.Forms.dll "/out:$bundle/MangaTChromeHost.exe" $launcher
           if ($LASTEXITCODE) { throw 'Native host compilation failed' }
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           if (!(Test-Path $iscc)) {
             choco install innosetup --version=6.7.0 -y --no-progress
             if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
           }
-          & $iscc "/DBundleDir=$bundle" "/DOutputPath=$output" "/DPackageVersion=$version" scripts/distribution/MangaT.iss
+          & $iscc "/DBundleDir=$bundle" "/DOutputPath=$output" "/DPackageVersion=$version" scripts\distribution\MangaT.iss
           if ($LASTEXITCODE) { throw 'Inno Setup build failed' }
       - name: Verify install, shortcuts, host and uninstall
         shell: pwsh

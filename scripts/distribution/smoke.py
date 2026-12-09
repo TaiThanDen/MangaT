@@ -21,8 +21,13 @@ original_exec = QApplication.exec
 
 def verify_window():
     app = QApplication.instance()
-    names = [widget.windowTitle() for widget in app.topLevelWidgets() if widget.isVisible()]
-    ok = app.applicationDisplayName() == "MangaT" and any(name.startswith("MangaT v") for name in names)
+    windows = [widget for widget in app.topLevelWidgets() if widget.isVisible() and hasattr(widget, "main_view")]
+    ok = app.applicationDisplayName() == "MangaT" and not app.windowIcon().isNull() and any(
+        widget.windowTitle().startswith("MangaT v")
+        and widget.main_view.about_app_name.text() == "MangaT"
+        and widget.main_view.about_app_description.text().startswith("MangaT ")
+        for widget in windows
+    )
     app.exit(0 if ok else 1)
 
 def checked_exec():
