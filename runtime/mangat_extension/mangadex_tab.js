@@ -283,8 +283,9 @@ const MTTab = (() => {
     }
   }
 
-  async function sendImages(snapshot, info, onProgress, readImage, remoteOrigins = new Set()) {
-    const cover = captureCover(snapshot);
+  async function sendImages(snapshot, info, onProgress, readImage, remoteOrigins = new Set(), readCover) {
+    const cover = readCover ? readCover().catch(() => null).then(data => data || captureCover(snapshot)) :
+      captureCover(snapshot);
     const native = chrome.runtime.connectNative(MT.HOST);
     let pending;
     let disconnected;
@@ -345,5 +346,5 @@ const MTTab = (() => {
     }
   }
 
-  return {inspect, fromTabTitle, loadCatalog, requestImages, sendImages};
+  return {inspect, fromTabTitle, loadCatalog, requestImages, sendImages, captureCover};
 })();

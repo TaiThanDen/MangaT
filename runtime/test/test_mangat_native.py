@@ -135,6 +135,20 @@ class CachedCoverTests(NativeCase):
         result, _ = self.run_handle(frame({"kind": "cover", "page": "title", "id": EN}))
         self.assertEqual(result, {"ok": True})
 
+    def test_cover_can_come_from_a_confirmed_linked_work(self):
+        alias = "local-work-tab-cover"
+        cover = store.ROOT / "covers" / alias / "cover.png"
+        cover.parent.mkdir(parents=True)
+        cover.write_bytes(self.cover.read_bytes())
+        request = frame({"kind": "cover", "page": "title", "id": EN})
+        with store.database() as db:
+            db.execute("INSERT INTO works(id,cover) VALUES(?,?)", (alias, str(cover)))
+            db.execute("UPDATE works SET cover=? WHERE id=?", (str(cover), EN))
+        self.assertEqual(self.run_handle(request)[0], {"ok": True})
+        with store.database() as db:
+            store.link_work(db, EN, alias)
+        self.assertEqual(base64.b64decode(self.run_handle(request)[0]["cover"].split(",")[1]), cover.read_bytes())
+
 
 class HandleTests(NativeCase):
     def test_wrong_origin(self):
@@ -391,6 +405,45 @@ class BrowserCaptureTests(NativeCase):
             self.assertEqual(db.execute("SELECT path FROM translations WHERE chapter='old-115'").fetchone()[0],
                              "saved.png")
             self.assertEqual({r[0] for r in db.execute("SELECT alias FROM browser_work_redirects")}, {old, duplicate})
+
+    def test_cross_source_merge_routes_future_browser_and_mangadex_imports(self):
+        from desktop_qt_ui.mangat_catalog import read_catalog
+
+        capture, chunk, page, finish = self.capture_frames()
+        page.pop("url")
+
+        def receive(source, number, series=None):
+            message = dict(capture, mode="rendered", source=source, chapter=str(number), seriesSource=series)
+            with mock.patch.object(native, "write_reply"):
+                return self.run_handle(b"".join(map(frame, (message, chunk, page, finish))))[0]
+
+        legacy = "local-work-tab-legacy"
+        legacy_url = "https://comix.to/title/abc-old-slug/115-chapter-115"
+        with store.database() as db:
+            db.executemany("INSERT INTO works(id,title,description) VALUES(?,'Ga Đêm',?)",
+                           [(EN, "Synopsis"), (legacy, legacy_url)])
+            db.execute("INSERT INTO chapters(id,work,number,resume) VALUES('saved-115',?,'115',8)", (legacy,))
+            db.execute("INSERT INTO translations VALUES('saved-115','VIN',0,'translated.png')")
+            store.link_work(db, EN, legacy)
+        self.assertTrue(receive("https://comix.to/title/abc-new-slug/116-chapter-116", 116)["ok"])
+
+        series = "https://reader.example/series/ga-dem"
+        self.assertTrue(receive(series + "/chapter-117", 117, series)["ok"])
+        with store.database() as db:
+            other = db.execute("SELECT work FROM chapters WHERE number='117'").fetchone()[0]
+            store.link_work(db, EN, other)
+        self.assertTrue(receive(series + "/chapter-118", 118, series)["ok"])
+        with store.database() as db:
+            db.execute("INSERT INTO works(id,title) VALUES(?,'Ga Đêm')", (VI,))
+            store.link_work(db, EN, VI)
+            store.MangaDex.chapter_record(db, {
+                "id": VI, "attributes": {"chapter": "114", "translatedLanguage": "en"}, "relationships": [],
+            }, VI)
+            self.assertEqual([tuple(row) for row in db.execute("SELECT number,work FROM chapters ORDER BY number")],
+                             [(str(number), EN) for number in range(114, 119)])
+            self.assertEqual(db.execute("SELECT resume FROM chapters WHERE id='saved-115'").fetchone()[0], 8)
+            self.assertEqual(db.execute("SELECT path FROM translations").fetchone()[0], "translated.png")
+            self.assertEqual([work.id for work in read_catalog(db, "VIN")], [EN])
 
 
 class StatusAndDuplicateTests(NativeCase):

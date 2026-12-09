@@ -276,7 +276,7 @@ function renderWebReader(target, data) {
       icon('translate'), 'Dịch chương này');
     importChapter.addEventListener('click', () => webBatchRequest('web-tab-import', {
       tabId: state.tabId, source: target.url, title: snapshot.title
-    }));
+    }, snapshot.catalogUrl || target.seriesSource ? [MTReader.hostPattern(target.url)] : []));
     $('#actions').append(importChapter, el('p', {className: 'hint',
       textContent: snapshot.overLimit ? 'Mỗi chương hỗ trợ tối đa 100 ảnh.' :
         'Tự cuộn để quét đủ trang, sau đó tải chương vào MangaT.'}));
@@ -426,11 +426,18 @@ async function webBatchRequest(kind, payload = {}, origins = []) {
   recomputeWebRange();
   $('#webBatchPause').disabled = $('#webBatchRetry').disabled = true;
   try {
-    if (origins.length && !await chrome.permissions.request({origins})) {
-      throw new Error('Chrome chưa cấp quyền đọc website hoặc máy chủ ảnh.');
+    let reply;
+    if (kind === 'web-tab-import') {
+      const queued = queueWebChapter(payload);
+      // A Chrome permission prompt can close the popup. The worker already has the chapter request.
+      if (origins.length) chrome.permissions.request({origins}).catch(() => {});
+      reply = await queued;
+    } else {
+      if (origins.length && !await chrome.permissions.request({origins})) {
+        throw new Error('Chrome chưa cấp quyền đọc website hoặc máy chủ ảnh.');
+      }
+      reply = await chrome.runtime.sendMessage({kind, ...payload});
     }
-    const reply = kind === 'web-tab-import' ? await queueWebChapter(payload) :
-      await chrome.runtime.sendMessage({kind, ...payload});
     if (!reply?.ok) throw new Error(reply?.error || 'Tiện ích chưa xác nhận lượt tải.');
     say(kind === 'web-tab-import' ? 'Đã nhận lượt quét. Bạn có thể đóng popup và giữ tab chương đang mở.' : '');
     if (kind === 'web-tab-import') hint('');

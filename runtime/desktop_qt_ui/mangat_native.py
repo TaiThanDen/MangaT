@@ -305,17 +305,22 @@ def cached_cover(request):
                               (title,)).fetchall()
             if len(rows) == 1:
                 row = rows[0]
-    if not row or not ID.fullmatch(row[0]) or not row[1]:
-        return {"ok": True}
-    covers = root.resolve() / "covers" / row[0]
-    try:
-        path = Path(row[1]).resolve(strict=True)
-        if path.parent != covers or not FILENAME.fullmatch(path.name) or not path.is_file():
+        if not row or not ID.fullmatch(row[0]) or not row[1]:
             return {"ok": True}
-        with path.open("rb") as image:
-            data = image.read(COVER_LIMIT + 1)
-    except (OSError, RuntimeError):
-        return {"ok": True}
+        try:
+            path = Path(row[1]).resolve(strict=True)
+            if path.parent.parent != root.resolve() / "covers" or not FILENAME.fullmatch(path.name):
+                return {"ok": True}
+            if path.parent.name != row[0] and not db.execute("""
+                SELECT 1 FROM browser_work_redirects WHERE alias=? AND work=?
+            """, (path.parent.name, row[0])).fetchone():
+                return {"ok": True}
+            if not path.is_file():
+                return {"ok": True}
+            with path.open("rb") as image:
+                data = image.read(COVER_LIMIT + 1)
+        except (OSError, RuntimeError, sqlite3.OperationalError):
+            return {"ok": True}
     if len(data) > COVER_LIMIT:
         return {"ok": True}
     mime = next((mime for prefix, mime in (

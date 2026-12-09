@@ -9,7 +9,10 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.parse import urlsplit
 
-import mangat_store as store
+if __package__:
+    from . import mangat_store as store
+else:
+    import mangat_store as store
 
 MAX_PAGES = 100
 MAX_PAGE_BYTES = 24 * 1024 * 1024
@@ -56,7 +59,7 @@ def group_comix_works(db, work, series_id):
     # Keep aliases so selections by the old work ID remain valid. Chapter IDs
     # and file paths stay intact, including existing reads and translations.
     rows = db.execute("""
-        SELECT id, description, cover FROM works
+        SELECT id, description FROM works
         WHERE id LIKE 'local-work-tab-%' AND id<>? AND description LIKE 'https://comix.to/title/%'
           AND NOT EXISTS (SELECT 1 FROM browser_work_redirects r WHERE r.alias=works.id)
         ORDER BY updated DESC, id
@@ -65,15 +68,20 @@ def group_comix_works(db, work, series_id):
         source = comix_series(row["description"])
         if not source or source[0] != series_id:
             continue
-        alias = row["id"]
-        for table in ("chapters", "memory"):
-            db.execute(f"UPDATE {table} SET work=? WHERE work=?", (work, alias))
-        for table in ("reading_history", "reader_lettering_samples", "context_overrides", "work_catalog"):
-            # Where both entries have a preference, keep the canonical one
-            # and retain the old row under its alias.
-            db.execute(f"UPDATE OR IGNORE {table} SET work=? WHERE work=?", (work, alias))
-        db.execute("UPDATE works SET cover=coalesce(cover,?) WHERE id=?", (row["cover"], work))
-        db.execute("INSERT INTO browser_work_redirects(alias,work) VALUES(?,?)", (alias, work))
+        store.link_work(db, work, row["id"])
+
+
+def linked_comix_destination(db, current, series_id):
+    if store.canonical_work(db, current) != current:
+        return store.canonical_work(db, current)
+    rows = db.execute("""
+        SELECT r.work, w.description FROM browser_work_redirects r
+        JOIN works w ON w.id=r.alias WHERE w.description LIKE 'https://comix.to/title/%'
+    """)
+    destinations = {row["work"] for row in rows if (url := comix_series(row["description"])) and url[0] == series_id}
+    if len(destinations) == 1:
+        return store.link_work(db, destinations.pop(), current)
+    return current
 
 
 def cache_cover(encoded, work):
@@ -237,6 +245,12 @@ def register_capture(request, edition_key, source_url, identity, pages, numbers,
             "cover=coalesce(excluded.cover,works.cover), updated=CURRENT_TIMESTAMP",
             (work, name or urlsplit(source_url).hostname, cover, series_url or source_url, name or None),
         )
+        destination = linked_comix_destination(db, work, comix_id) if comix else store.canonical_work(db, work)
+        if destination != work and cover:
+            current = db.execute("SELECT cover FROM works WHERE id=?", (destination,)).fetchone()[0]
+            if not current or not Path(current).is_file():
+                db.execute("UPDATE works SET cover=? WHERE id=?", (cover, destination))
+        work = destination
         if comix:
             group_comix_works(db, work, comix_id)
         db.execute(

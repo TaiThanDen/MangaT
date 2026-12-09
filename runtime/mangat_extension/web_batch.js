@@ -9,6 +9,7 @@ const MTWebBatch = (() => {
   const ALARM = 'mangat-web-chapters';
   let runner;
   let progress;
+  const seriesCovers = new Map();
   let control = Promise.resolve();
 
   const read = async () => (await chrome.storage.local.get(KEY))[KEY];
@@ -198,14 +199,62 @@ const MTWebBatch = (() => {
       return result.data;
     };
     progress = {...progress, phase: 'send', page: 0, total: snapshot.pages.length};
-    const catalog = MTReader.describe(snapshot.catalogUrl);
+    const catalog = MTReader.describe(snapshot.catalogUrl || target.seriesSource || batch.seriesSource);
     const catalogUrl = catalog && new URL(catalog.url);
     const seriesSource = target.seriesSource || batch.seriesSource ||
       (catalogUrl?.origin === batch.origin && !catalogUrl.search && !catalogUrl.hash.startsWith('#/') ? catalog.source : '');
+    const readCover = async () => {
+      if (seriesSource) {
+        if (!seriesCovers.has(seriesSource)) {
+          seriesCovers.set(seriesSource, readSeriesCover(seriesSource).catch(() => null));
+        }
+        const cover = await seriesCovers.get(seriesSource);
+        if (cover) return cover;
+      }
+      return coverInTab(tabId, target.url, false);
+    };
     await withLibraryRetry(() => MTTab.sendImages({...target, ...snapshot, seriesSource,
       batchCapture: batch.tabId === undefined}, {
       title: batch.title || snapshot.title, chapter: target.comixNumber || entry.number || snapshot.chapter
-    }, (page, total) => { progress = {...progress, page, total}; }, readImage, remoteOrigins));
+    }, (page, total) => { progress = {...progress, page, total}; }, readImage, remoteOrigins, readCover));
+  }
+
+  async function coverInTab(tabId, url, titlePage) {
+    const cover = await MTReader.inspectCover(tabId, url, titlePage);
+    if (cover?.data) return cover.data;
+    if (cover?.urls?.[0]) return MTTab.captureCover({source: url, cover: cover.urls[0]});
+    return null;
+  }
+
+  async function readSeriesCover(url) {
+    const expected = MTReader.describe(url);
+    if (!expected || !await chrome.permissions.contains({origins: [MTReader.hostPattern(url)]})) return null;
+    const sameSeriesPage = current => {
+      const actual = MTReader.describe(current);
+      return sameChapter(current, url) || (expected.comixSeries && actual?.comixSeries === expected.comixSeries &&
+        !expected.comixChapter && !actual.comixChapter);
+    };
+    const tab = await chrome.tabs.create({active: false, url});
+    const deadline = Date.now() + 6000;
+    let visited = url;
+    try {
+      do {
+        await MT.sleep(400);
+        const current = await chrome.tabs.get(tab.id);
+        if (current.pendingUrl || current.status !== 'complete') continue;
+        visited = current.url;
+        if (!sameSeriesPage(current.url)) return null;
+        const cover = await coverInTab(tab.id, current.url, true);
+        if (cover) return cover;
+      } while (Date.now() < deadline);
+      return null;
+    } finally {
+      const current = await chrome.tabs.get(tab.id).catch(() => null);
+      const address = current?.pendingUrl || current?.url;
+      if (current && !current.active && (address === visited || isOwnedUrl(address, url))) {
+        await chrome.tabs.remove(tab.id).catch(() => {});
+      }
+    }
   }
 
   async function openMangaPlusChapter(origin, tabId, landing, entry, setReaderUrl) {
@@ -326,6 +375,7 @@ const MTWebBatch = (() => {
       batch.problem = errorText(error);
     } finally {
       progress = null;
+      seriesCovers.clear();
       await save(batch);
       await closeTab(owned || (await chrome.storage.session.get(TAB))[TAB], TAB).catch(() => {});
     }

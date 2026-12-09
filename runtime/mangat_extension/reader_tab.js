@@ -102,8 +102,9 @@ const MTReader = (() => {
     };
     const catalog = webReader && chapterPage && links.find(({link, url}) =>
       urlKey(url) !== urlKey(current) && !chapterPath.test(routePath(url)) &&
-      /^(?:(?:see|view|show)\s+)?(?:all\s+chapters|chapter\s+list|danh sách chương|tất cả chương)(?:\s*[›»→↗▾])?$/i
-        .test(tidy(link.getAttribute('aria-label') || read(link))));
+      (link.relList.contains('up') ||
+        /^(?:(?:see|view|show)\s+)?(?:all\s+chapters|chapter\s+list|danh sách chương|tất cả chương)(?:\s*[›»→↗▾])?$/i
+          .test(tidy(link.getAttribute('aria-label') || read(link)))));
     const catalogUrl = target.comixChapter ? target.seriesSource :
       bookPath && cuuPath[2] ? location.origin + bookPath : catalog?.url?.href || '';
     if (action === 'catalog') {
@@ -389,6 +390,87 @@ const MTReader = (() => {
     return execution?.result;
   }
 
+  async function readCover(expected, titlePage) {
+    if (location.href !== expected) return null;
+    const title = titlePage && document.querySelector('main h1, h1')?.textContent?.trim().toLowerCase();
+    const matchingTitle = title ? [...document.querySelectorAll('img[alt]')]
+      .filter(image => image.alt.trim().toLowerCase() === title) : [];
+    const images = [...new Set([...document.querySelectorAll(
+      'img[itemprop="image"], img[class*="cover" i], img[class*="poster" i], [class*="cover" i] img'
+    ), ...matchingTitle])].slice(0, 12);
+    const metadata = [...document.querySelectorAll(
+      'meta[property="og:image"], meta[property="og:image:secure_url"], meta[name="twitter:image"], link[rel="image_src"]'
+    )].map(node => node.content || node.href);
+    const imageSources = images.flatMap(image => [image.dataset.src, image.dataset.original,
+      image.dataset.lazySrc, image.currentSrc, image.getAttribute('src')]);
+    const possible = titlePage ? [...metadata, ...imageSources] : [...imageSources, ...metadata];
+    const urls = [...new Set(possible.flatMap(value => {
+      if (!value) return [];
+      try {
+        const url = new URL(value, document.baseURI);
+        if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password &&
+            !/(?:placeholder|transparent|spacer|default[-_]?cover)/i.test(url.pathname)) return [url.href];
+      } catch { /* Ignore malformed metadata. */ }
+      return [];
+    }))].slice(0, 5);
+
+    async function coverBitmap(url) {
+      const limit = 2 * 1024 * 1024;
+      const response = await fetch(url, {credentials: 'same-origin', redirect: 'error',
+        signal: AbortSignal.timeout(2500)});
+      if (!response.ok || !response.body || Number(response.headers.get('content-length')) > limit) return null;
+      const reader = response.body.getReader();
+      const chunks = [];
+      let bytes = 0;
+      try {
+        for (;;) {
+          const {done, value} = await reader.read();
+          if (done) return await createImageBitmap(new Blob(chunks));
+          bytes += value.length;
+          if (bytes > limit) return null;
+          chunks.push(value);
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+    }
+
+    for (const url of urls.slice(0, 3)) {
+      if (location.href !== expected) return null;
+      let bitmap;
+      try {
+        const image = images.find(node => node.complete && node.currentSrc === url && node.naturalWidth >= 64);
+        const input = image || (bitmap = await coverBitmap(url));
+        if (!input) continue;
+        const width = input.naturalWidth || input.width;
+        const height = input.naturalHeight || input.height;
+        if (width < 64 || height < 64 || width > height * 1.25) continue;
+        const scale = Math.min(1, 256 / width, 384 / height);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(width * scale));
+        canvas.height = Math.max(1, Math.floor(height * scale));
+        const context = canvas.getContext('2d', {alpha: false});
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(input, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.85, 0.65]) {
+          const encoded = canvas.toDataURL('image/jpeg', quality).split(',')[1];
+          if (encoded && encoded.length <= 48 * 1024 && location.href === expected) return {data: encoded};
+        }
+      } catch {
+        // Try the next candidate when Chrome cannot read or export this image.
+      } finally {
+        bitmap?.close();
+      }
+    }
+    return location.href === expected ? {urls} : null;
+  }
+
+  async function inspectCover(tabId, url, titlePage) {
+    const [execution] = await chrome.scripting.executeScript({target: {tabId}, func: readCover, args: [url, titlePage]});
+    return execution?.result;
+  }
+
   async function readCuuCatalog({source, cuuManga}) {
     if (location.origin + location.pathname !== source) return null;
     const response = await fetch('/api/v2/mangas/' + cuuManga + '/chapters', {
@@ -467,5 +549,5 @@ const MTReader = (() => {
     return protocol + '//' + hostname + '/*';
   };
 
-  return {describe, inspect, loadCatalog, chapterRange, hostPattern};
+  return {describe, inspect, inspectCover, loadCatalog, chapterRange, hostPattern};
 })();
