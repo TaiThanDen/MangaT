@@ -246,6 +246,12 @@ const MTWebBatch = (() => {
     if (!owned) return;
     const tab = await chrome.tabs.get(owned.tabId).catch(() => null);
     if (tab && isOwnedUrl(tab.pendingUrl || tab.url, owned.url)) {
+      if (tab.active && owned.previousTabId !== undefined) {
+        const previous = await chrome.tabs.get(owned.previousTabId).catch(() => null);
+        if (previous?.windowId === tab.windowId) {
+          await chrome.tabs.update(previous.id, {active: true}).catch(() => {});
+        }
+      }
       await chrome.tabs.remove(owned.tabId).catch(() => {});
     }
     await chrome.storage.session.remove(key);
@@ -266,10 +272,11 @@ const MTWebBatch = (() => {
     } catch (error) {
       if (!error.retryInForeground || error.imagePermission) throw error;
       const background = await chrome.tabs.get(owned.tabId).catch(() => null);
-      if (background?.active) throw error;
+      const [previous] = await chrome.tabs.query({active: true,
+        ...(background ? {windowId: background.windowId} : {currentWindow: true})});
       const tab = await chrome.tabs.create({active: true, url: 'about:blank',
         ...(background && {windowId: background.windowId})});
-      const foreground = {batchId: batch.id, tabId: tab.id};
+      const foreground = {batchId: batch.id, tabId: tab.id, previousTabId: previous?.id};
       progress = {...progress, foreground: true};
       try {
         await readOwnedChapter(batch, entry, foreground, FOREGROUND);
