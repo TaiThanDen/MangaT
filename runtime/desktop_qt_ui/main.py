@@ -151,7 +151,7 @@ from ui.main_window import MainWindow
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
 from services import init_services
-from utils.app_version import get_app_version
+from utils.app_version import APP_NAME, get_app_version
 from utils.resource_helper import iter_existing_resource_paths, load_icon_from_resources
 from ui.secondary_pages.themed_message_box import install_themed_message_boxes
 
@@ -353,8 +353,10 @@ def main():
         )
     # 1. 创建 QApplication 实例
     app = QApplication(sys.argv)
-    app.setApplicationName("Manga Translator UI")
-    app.setOrganizationName("Manga Translator UI")
+    app.setApplicationName(APP_NAME)
+    app.setApplicationDisplayName(APP_NAME)
+    app.setOrganizationName(APP_NAME)
+    app.setDesktopFileName("com.mangat.MangaT")
     app_version = get_app_version()
     if app_version != "unknown":
         app.setApplicationVersion(app_version)

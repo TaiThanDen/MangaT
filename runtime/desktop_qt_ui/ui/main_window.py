@@ -24,7 +24,7 @@ from ui.qt_localization import VietnameseQtTranslator
 from ui.secondary_pages.themed_message_box import show_error_dialog
 from ui.sidebar_icon import SidebarIcon
 from ui.widgets.motion_curves import motion_enabled, spring_curve
-from utils.app_version import format_app_title, get_app_version
+from utils.app_version import APP_NAME, format_app_title, get_app_version
 
 
 class MainWindow(FramelessResizeMixin, FluentWindow):
@@ -108,7 +108,7 @@ class MainWindow(FramelessResizeMixin, FluentWindow):
 
     def _update_window_title(self):
         """Keep the product name stable across interface languages."""
-        self.setWindowTitle(format_app_title("Manga Translator UI", self.app_version))
+        self.setWindowTitle(format_app_title(APP_NAME, self.app_version))
 
     def _setup_logic_and_models(self):
         """实例化所有逻辑和数据模型"""

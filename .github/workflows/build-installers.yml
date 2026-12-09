@@ -1,0 +1,117 @@
+name: MangaT community installers
+
+on:
+  push:
+    branches: [codex/mangat-installers]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.10"
+      - name: Build Ubuntu and Chrome packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/mangat-venv"
+          (cd runtime && uv sync --locked --managed-python --python 3.12 --no-default-groups --group cpu)
+          python="$UV_PROJECT_ENVIRONMENT/bin/python"
+          base=$("$python" -c 'import sys; print(sys.base_prefix)')
+          version=$(tr -d '\r\n' < runtime/packaging/VERSION)
+          "$python" scripts/distribution/build.py --python-root "$base" --output "$RUNNER_TEMP/mangat-release" --version "$version"
+      - name: Verify install and uninstall
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y desktop-file-utils "$RUNNER_TEMP/mangat-release/mangat_amd64.deb"
+          desktop-file-validate /usr/share/applications/com.mangat.MangaT.desktop
+          python3 scripts/distribution/smoke.py
+          sudo apt-get remove -y mangat
+          test ! -e /usr/share/applications/com.mangat.MangaT.desktop
+          test ! -e /etc/opt/chrome/native-messaging-hosts/com.mangat.library.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ubuntu-and-Chrome
+          path: |
+            ${{ runner.temp }}/mangat-release/mangat_amd64.deb
+            ${{ runner.temp }}/mangat-release/MangaT-Chrome.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.10"
+      - name: Build Windows setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:UV_PROJECT_ENVIRONMENT = Join-Path $env:RUNNER_TEMP 'mangat-venv'
+          Push-Location runtime
+          uv sync --locked --managed-python --python 3.12 --no-default-groups --group cpu
+          if ($LASTEXITCODE) { throw 'Locked CPU installation failed' }
+          Pop-Location
+          $python = Join-Path $env:UV_PROJECT_ENVIRONMENT 'Scripts/python.exe'
+          $base = & $python -c 'import sys; print(sys.base_prefix)'
+          $version = (Get-Content -Raw runtime/packaging/VERSION).Trim()
+          $output = Join-Path $env:RUNNER_TEMP 'mangat-release'
+          & $python scripts/distribution/build.py --python-root $base --output $output --version $version
+          if ($LASTEXITCODE) { throw 'Bundle staging failed' }
+          $bundle = Join-Path $output 'bundle'
+          $csc = Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          & $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll "/win32icon:$bundle/runtime/desktop_qt_ui/ui/icons/icon.ico" "/out:$bundle/MangaT.exe" scripts/distribution/WindowsLauncher.cs
+          if ($LASTEXITCODE) { throw 'App launcher compilation failed' }
+          & $csc /nologo /target:exe /platform:x64 /define:NATIVE_HOST /reference:System.Windows.Forms.dll "/out:$bundle/MangaTChromeHost.exe" scripts/distribution/WindowsLauncher.cs
+          if ($LASTEXITCODE) { throw 'Native host compilation failed' }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --version=6.7.0 -y --no-progress
+            if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
+          }
+          & $iscc "/DBundleDir=$bundle" "/DOutputPath=$output" "/DPackageVersion=$version" scripts/distribution/MangaT.iss
+          if ($LASTEXITCODE) { throw 'Inno Setup build failed' }
+      - name: Verify install, shortcuts, host and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'mangat-release/MangaT-Setup-x64.exe'
+          $install = Join-Path $env:LOCALAPPDATA 'Programs/MangaT'
+          $result = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -PassThru -Wait
+          if ($result.ExitCode) { throw "Setup failed with exit $($result.ExitCode)" }
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'MangaT.lnk'
+          $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'MangaT.lnk'
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($shortcut in @($menu, $desktop)) {
+            if (!(Test-Path $shortcut)) { throw "Shortcut missing: $shortcut" }
+            if ($shell.CreateShortcut($shortcut).TargetPath -ne (Join-Path $install 'MangaT.exe')) {
+              throw "Incorrect MangaT shortcut target: $shortcut"
+            }
+          }
+          python scripts/distribution/smoke.py
+          if ($LASTEXITCODE) { throw 'Installed runtime or native host smoke test failed' }
+          $uninstaller = Join-Path $install 'unins000.exe'
+          $result = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -PassThru -Wait
+          if ($result.ExitCode) { throw "Uninstall failed with exit $($result.ExitCode)" }
+          if ((Test-Path $menu) -or (Test-Path $desktop) -or (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.mangat.library')) {
+            throw 'Shortcut or Chrome host registration still exists after uninstall'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows
+          path: ${{ runner.temp }}/mangat-release/MangaT-Setup-x64.exe
+          if-no-files-found: error
+          compression-level: 0

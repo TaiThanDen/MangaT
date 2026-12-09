@@ -46,6 +46,8 @@ def origin():
 
 
 def venv_python():
+    if os.environ.get("MANGAT_INSTALLED_ENTRY"):
+        return Path(sys.executable)
     return RUNTIME / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python")
 
 
@@ -160,6 +162,8 @@ def failure(error):
 
 
 def launch(python):
+    entry = os.environ.get("MANGAT_INSTALLED_ENTRY")
+    command = [str(python), "-I", "-B", entry] if entry else [str(python), "-m", "desktop_qt_ui.main"]
     with open(os.devnull, "wb") as output:
         options = {"cwd": RUNTIME, "stdin": subprocess.DEVNULL, "stdout": output, "stderr": output}
         if sys.platform == "win32":
@@ -167,7 +171,7 @@ def launch(python):
             options["creationflags"] = 0x00000008 | 0x00000200
         else:
             options["start_new_session"] = True
-        subprocess.Popen([str(python), "-m", "desktop_qt_ui.main"], **options)
+        subprocess.Popen(command, **options)
 
 
 def known_state(kind, item, role):
