@@ -122,6 +122,10 @@ def database():
                 id TEXT PRIMARY KEY, title TEXT, cover TEXT, original_lang TEXT,
                 description TEXT, updated TEXT DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS browser_work_redirects (
+                alias TEXT PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
+                work TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE
+            );
             CREATE TABLE IF NOT EXISTS work_catalog (
                 work TEXT PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
                 status TEXT, tags TEXT NOT NULL DEFAULT '[]'

@@ -128,6 +128,12 @@ function syncChapterTotal() {
   });
 }
 
+async function submitToWorker(message) {
+  const reply = await chrome.runtime.sendMessage({kind: 'submit-native', message});
+  if (!reply?.ok) throw new MT.MtError('host-refused', reply?.error || 'Tiện ích chưa nhận được kết quả.');
+  return reply;
+}
+
 async function submit(message, label) {
   if (message.kind === 'title' || message.kind === 'chapter' || message.kind === 'pair') syncChapterTotal();
   if (message.kind === 'chapter') {
@@ -138,7 +144,7 @@ async function submit(message, label) {
     hint('');
     renderDownload([]);
     try {
-      await MT.sendNative(message);
+      await submitToWorker(message);
       setConn(true, 'Đã kết nối');
     } catch (e) {
       state.download = null;
@@ -151,7 +157,7 @@ async function submit(message, label) {
     return;
   }
   try {
-    const r = await MT.sendNative(message);
+    const r = await submitToWorker(message);
     if (r.duplicate) {
       const done = r.duplicate === 'done';
       say(done ? 'Mục này đã có trong thư viện (đã xử lý xong).' : 'Mục này đang chờ hoặc đang tải.', 'warn');
@@ -263,7 +269,16 @@ function renderWebReader(target, data) {
     textContent: 'Có số trang bị thiếu trong danh sách nhận diện.'}));
   if (snapshot.scanLimited) $('#actions').append(el('p', {className: 'hint',
     textContent: 'Đã hết thời gian quét. Có thể vẫn còn trang chưa nhận diện.'}));
-  addRenderedImport(target, snapshot, null, !target.cuu && !target.mangaPlus);
+  if (target.comixChapter) {
+    const importChapter = el('button', {type: 'button', className: 'full-button primary'},
+      icon('translate'), 'Dịch chương này');
+    importChapter.addEventListener('click', () => webBatchRequest('web-tab-import', {
+      tabId: state.tabId, source: target.url, title: snapshot.title, chapter: snapshot.chapter
+    }));
+    $('#actions').append(importChapter);
+  } else {
+    addRenderedImport(target, snapshot, null, !target.cuu && !target.mangaPlus);
+  }
   if (snapshot.readerNotice) {
     details.append(el('p', {className: 'hint', textContent: snapshot.readerNotice}));
   } else if (!snapshot.pages.length && !snapshot.overLimit && snapshot.mangaPlus !== 'title') {
@@ -412,8 +427,8 @@ async function webBatchRequest(kind, payload = {}, origins = []) {
       throw new Error('Chrome chưa cấp quyền đọc website hoặc máy chủ ảnh.');
     }
     const reply = await chrome.runtime.sendMessage({kind, ...payload});
-    if (!reply?.ok) throw new Error(reply?.error || 'Không gửi được lượt tải.');
-    say('');
+    if (!reply?.ok) throw new Error(reply?.error || 'Tiện ích chưa xác nhận lượt tải.');
+    say(kind === 'web-tab-import' ? 'Đang nhập chương. Bạn có thể đóng popup.' : '');
     await refreshWebBatch();
   } catch (error) {
     say(error.message, 'warn');
@@ -434,7 +449,7 @@ function startWebBatch() {
     const address = new URL(page.url);
     if (address.origin !== siteOrigin) origins.add(MTReader.hostPattern(address.href));
   }
-  const seriesSource = snapshot.catalogUrl || (snapshot.mangaPlus === 'title' ? snapshot.source :
+  const seriesSource = snapshot.seriesSource || snapshot.catalogUrl || (snapshot.mangaPlus === 'title' ? snapshot.source :
     snapshot.cuuManga && new URL('/mangas/' + snapshot.cuuManga, snapshot.url).href);
   return webBatchRequest('web-batch-start', {source: snapshot.url, seriesSource, title: snapshot.title,
     chapters: state.webPicked}, [...origins]);

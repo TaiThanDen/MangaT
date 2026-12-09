@@ -3,12 +3,21 @@ importScripts('common.js', 'mangadex_tab.js', 'mangaplus_tab.js', 'reader_tab.js
 const mangaDex = 'https://mangadex.org/*';
 
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
-  if (sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL('status.html') &&
-      ['web-batch-start', 'web-batch-status', 'web-batch-pause', 'web-batch-retry'].includes(request?.kind)) {
-    MTWebBatch.handle(request).then(reply, error => reply({error: error.message}));
+  if (sender.id !== chrome.runtime.id) return;
+  if (['web-batch-start', 'web-batch-status', 'web-batch-pause', 'web-batch-retry', 'web-tab-import'].includes(request?.kind)) {
+    MTWebBatch.handle(request).then(reply, error => reply({error: error.message || 'MangaT không phản hồi.'}));
     return true;
   }
-  if (sender.id !== chrome.runtime.id || request?.kind !== 'sync-chapter-total') return;
+  if (request?.kind === 'submit-native') {
+    const message = request.message;
+    if (!message || !['title', 'chapter', 'pair'].includes(message.kind)) {
+      reply({ok: false, error: 'Yêu cầu nhập không hợp lệ.'});
+      return;
+    }
+    MT.sendNative(message).then(reply, error => reply({ok: false, error: MT.describe(error).text}));
+    return true;
+  }
+  if (request?.kind !== 'sync-chapter-total') return;
   MT.syncChapterTotal(request.id).then(reply, () => reply(null));
   return true;
 });
@@ -17,6 +26,10 @@ chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.removeAll(() =>
   chrome.contextMenus.create({
     id: 'translate', title: 'Dịch trong MangaT', contexts: ['page', 'link', 'image'],
     documentUrlPatterns: [mangaDex]
+  });
+  chrome.contextMenus.create({
+    id: 'comix-translate', title: 'Dịch chương này trong MangaT', contexts: ['page', 'link', 'image'],
+    documentUrlPatterns: ['https://comix.to/title/*/*']
   });
   chrome.contextMenus.create({
     id: 'reference', title: 'Lưu làm bản tham khảo trong MangaT',
@@ -46,7 +59,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   let message = 'Hãy mở trang truyện/chương MangaDex hoặc bấm phải vào link chương.';
   let badge = '!';
   let totalRequest;
-  if (item) {
+  if (info.menuItemId === 'comix-translate' && tab?.id >= 0) {
+    try {
+      await MTWebBatch.handle({kind: 'web-tab-import', tabId: tab.id, source: info.pageUrl});
+      badge = '…';
+      message = 'Đang nhập chương Comix. Mở MangaT để xem chương hoặc popup để xem tiến độ.';
+    } catch (error) {
+      message = error.message || 'Không thể nhập chương Comix.';
+    }
+  } else if (item) {
     try {
       const work = await metadata(item).catch(() => null);
       const reply = await MT.sendNative({...item, role: info.menuItemId, metadata: work});

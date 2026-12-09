@@ -20,6 +20,12 @@ const MTWebBatch = (() => {
     try {
       const a = new URL(url), b = new URL(expected);
       const route = address => address.hash.startsWith('#/') ? address.hash : '';
+      const target = MTReader.describe(a.href);
+      const wanted = MTReader.describe(b.href);
+      if (target?.comixChapter && wanted?.comixChapter) {
+        return a.origin === b.origin && target.comixSeries === wanted.comixSeries &&
+          target.comixChapter === wanted.comixChapter;
+      }
       return a.origin === b.origin && a.pathname.replace(/\/$/, '') === b.pathname.replace(/\/$/, '') &&
         a.search === b.search && route(a) === route(b) && !a.username && !a.password;
     } catch { return false; }
@@ -47,7 +53,7 @@ const MTWebBatch = (() => {
       chapters.set(entry.url + '\n' + action, {url: entry.url, action, text: label || action || 'Chương',
         number: action ? action.slice(1).replace(/^0+(?=\d)/, '') : text(row.number, 40), state: 'pending'});
     }
-    const catalog = MTReader.describe(request.seriesSource);
+    const catalog = MTReader.describe(target.seriesSource || request.seriesSource);
     const catalogUrl = catalog && new URL(catalog.url);
     const seriesSource = catalogUrl?.origin === origin && !catalogUrl.search &&
       !catalogUrl.hash.startsWith('#/') && catalog.source.length <= 1600 ? catalog.source : '';
@@ -56,8 +62,22 @@ const MTWebBatch = (() => {
     return enqueue(batch);
   }
 
+  async function startTab(request) {
+    const existing = await read();
+    if (existing?.state === 'running') throw new Error('MangaT đang tải một lượt chương.');
+    const tab = await chrome.tabs.get(request.tabId);
+    const target = MTReader.describe(tab.url, tab.title);
+    if (!target?.comixChapter || !sameChapter(tab.url, request.source)) {
+      throw new Error('Hãy mở đúng chương Comix rồi thử lại.');
+    }
+    const batch = {id: crypto.randomUUID(), title: text(request.title, 400), origin: new URL(tab.url).origin,
+      seriesSource: target.seriesSource, state: 'running', tabId: tab.id,
+      chapters: [{url: tab.url, number: text(request.chapter, 40), text: text(tab.title, 180), state: 'pending'}]};
+    return enqueue(batch);
+  }
+
   async function enqueue(batch) {
-    if (!await chrome.permissions.contains({origins: [MTReader.hostPattern(batch.origin)]})) {
+    if (batch.tabId === undefined && !await chrome.permissions.contains({origins: [MTReader.hostPattern(batch.origin)]})) {
       throw new Error('Chrome chưa cấp quyền đọc chương trên website này.');
     }
     await MT.sendNative({kind: 'status'});
@@ -91,7 +111,9 @@ const MTWebBatch = (() => {
   }
 
   async function readChapter(batch, entry, tabId) {
-    let target = await waitForChapter(tabId, entry.url);
+    const current = batch.tabId !== undefined && await chrome.tabs.get(tabId);
+    if (current && !sameChapter(current.url, entry.url)) throw new Error('Tab đã chuyển chương.');
+    let target = current ? MTReader.describe(current.url, current.title) : await waitForChapter(tabId, entry.url);
     let snapshot;
     if (entry.action) {
       const visible = target.mangaPlus === 'chapter' && await MTReader.inspect(tabId, target);
@@ -99,13 +121,19 @@ const MTWebBatch = (() => {
         ({target, snapshot} = await openMangaPlusChapter(batch.origin, tabId, target, entry));
       }
     }
-    // Some readers render after the document load event.
-    for (let attempt = 0; !snapshot && attempt < 4; attempt++) {
+    // Comix canonicalizes its title slug while mounting the reader.
+    const attempts = target.comixChapter ? 24 : 4;
+    for (let attempt = 0; !snapshot && attempt < attempts; attempt++) {
+      if (target.comixChapter) {
+        const tab = await chrome.tabs.get(tabId);
+        if (!sameChapter(tab.url, entry.url)) throw new Error('Tab đã chuyển chương.');
+        target = MTReader.describe(tab.url, tab.title);
+      }
       snapshot = await MTReader.inspect(tabId, target);
       if (snapshot?.overLimit || snapshot?.pages?.length || snapshot?.mangaPlusReady ||
-          (!target.cuu && !target.mangaPlus && snapshot?.chapterPage)) break;
+          (!target.comixChapter && !target.cuu && !target.mangaPlus && snapshot?.chapterPage)) break;
       await MT.sleep(650);
-      if (attempt < 3) snapshot = null;
+      if (attempt < attempts - 1) snapshot = null;
     }
     if (snapshot?.mangaPlusReady) {
       const prepared = await MTMangaPlus.inspect(tabId, target, 'prepare');
@@ -140,8 +168,8 @@ const MTWebBatch = (() => {
       }
       return result.data;
     };
-    await MTTab.sendImages({...target, ...snapshot, seriesSource: batch.seriesSource, batchCapture: true}, {
-      title: batch.title, chapter: entry.number || snapshot.chapter
+    await MTTab.sendImages({...target, ...snapshot, seriesSource: target.seriesSource || batch.seriesSource, batchCapture: batch.tabId === undefined}, {
+      title: batch.title || snapshot.title, chapter: entry.number || snapshot.chapter
     }, (page, total) => { progress = {...progress, page, total}; }, readImage, remoteOrigins);
   }
 
@@ -191,7 +219,7 @@ const MTWebBatch = (() => {
     let owned;
     try {
       await chrome.alarms.create(ALARM, {periodInMinutes: 1});
-      if (!await chrome.permissions.contains({origins: [MTReader.hostPattern(batch.origin)]})) {
+      if (batch.tabId === undefined && !await chrome.permissions.contains({origins: [MTReader.hostPattern(batch.origin)]})) {
         throw new Error('Chrome chưa cấp quyền đọc chương trên website này.');
       }
       await MT.sendNative({kind: 'status'}).catch(() => {
@@ -203,10 +231,12 @@ const MTWebBatch = (() => {
         if ((await chrome.storage.local.get(PAUSE))[PAUSE] === batch.id) break;
         progress = {batchId: batch.id, chapter: entry.text};
         try {
-          owned = await ownedTab(batch);
-          owned.url = entry.url;
-          await chrome.storage.session.set({[TAB]: owned});
-          await readChapter(batch, entry, owned.tabId);
+          if (batch.tabId === undefined) {
+            owned = await ownedTab(batch);
+            owned.url = entry.url;
+            await chrome.storage.session.set({[TAB]: owned});
+          }
+          await readChapter(batch, entry, batch.tabId ?? owned.tabId);
           entry.state = 'done';
         } catch (error) {
           entry.state = 'failed';
@@ -267,6 +297,7 @@ const MTWebBatch = (() => {
         throw new Error('MangaT đang tải một lượt chương. Hãy chờ lượt này kết thúc hoặc tạm dừng trước.');
       }
       if (request.kind === 'web-batch-start') return start(request);
+      if (request.kind === 'web-tab-import') return startTab(request);
       if (request.kind === 'web-batch-retry' && batch?.chapters.some(row => row.state !== 'done')) {
         for (const row of batch.chapters) {
           if (row.state === 'done') continue;
@@ -275,6 +306,7 @@ const MTWebBatch = (() => {
           delete row.imagePermission;
         }
         batch.state = 'running';
+        delete batch.tabId;  // A retry may outlive the reader tab used for the original click.
         delete batch.problem;
         return enqueue(batch);
       }

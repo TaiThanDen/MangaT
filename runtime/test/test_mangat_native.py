@@ -353,6 +353,45 @@ class BrowserCaptureTests(NativeCase):
         with self.assertRaisesRegex(ValueError, "cùng website"):
             receive(dict(messages[0], seriesSource="https://other.example/manga/xyz"))
 
+    def test_comix_import_repairs_split_works_by_source_id_and_keeps_progress(self):
+        from desktop_qt_ui.mangat_catalog import read_catalog
+
+        old = "local-work-tab-old"
+        duplicate = "local-work-tab-duplicate"
+        other = "local-work-tab-other"
+        with store.database() as db:
+            for work_id, source in (
+                (old, "https://comix.to/title/19zzd-old-slug/9074840-chapter-115"),
+                (duplicate, "https://comix.to/title/19zzd-new-slug/9074842-chapter-116"),
+                (other, "https://comix.to/title/another-book/1-chapter-115"),
+            ):
+                db.execute("INSERT INTO works(id,title,description) VALUES(?,?,?)", (work_id, "Ga Đêm", source))
+            db.execute("INSERT INTO chapters(id,work,number,resume) VALUES('old-115',?,'115',8)", (old,))
+            db.execute("INSERT INTO chapters(id,work,number) VALUES('old-116',?,'116')", (duplicate,))
+            db.execute("INSERT INTO reading_history(work,chapter) VALUES(?,'old-115')", (old,))
+            db.execute("INSERT INTO translations VALUES('old-115','VIN',0,'saved.png')")
+        capture, chunk, page, finish = self.capture_frames()
+        page.pop("url")
+        for chapter, source in (
+            ("117", "https://comix.to/title/19zzd-new-slug/3-chapter-117"),
+            ("118", "https://comix.to/title/19zzd-another-slug/4-chapter-118"),
+        ):
+            capture.update(mode="rendered", source=source, chapter=chapter)
+            with mock.patch.object(native, "write_reply"):
+                result, _ = self.run_handle(b"".join(map(frame, (capture, chunk, page, finish))))
+                self.assertTrue(result["ok"])
+        with store.database() as db:
+            chapters = db.execute("SELECT DISTINCT work FROM chapters").fetchall()
+            canonical, = chapters
+            work_id = canonical[0]
+            self.assertEqual(len(read_catalog(db, "VIN")), 2)
+            self.assertEqual(db.execute("SELECT resume FROM chapters WHERE id='old-115'").fetchone()[0], 8)
+            self.assertEqual(db.execute("SELECT chapter FROM reading_history WHERE work=?", (work_id,)).fetchone()[0],
+                             "old-115")
+            self.assertEqual(db.execute("SELECT path FROM translations WHERE chapter='old-115'").fetchone()[0],
+                             "saved.png")
+            self.assertEqual({r[0] for r in db.execute("SELECT alias FROM browser_work_redirects")}, {old, duplicate})
+
 
 class StatusAndDuplicateTests(NativeCase):
     def put(self, state, error="", kind="chapter", role="translate", item=EN, metadata=None):

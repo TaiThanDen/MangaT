@@ -11,11 +11,16 @@ const MTReader = (() => {
       const mangaPlusPath = address.origin === 'https://mangaplus.shueisha.co.jp' &&
         address.pathname.match(/^\/(titles|viewer)\/[1-9]\d{0,11}\/?$/)?.[1];
       const mangaPlus = mangaPlusPath ? (mangaPlusPath === 'titles' ? 'title' : 'chapter') : '';
+      const comix = address.origin === 'https://comix.to' &&
+        address.pathname.match(/^\/title\/([a-z0-9]+)(?:-[a-z0-9-]+)?(?:\/(\d+)(?:-chapter-[a-z0-9.-]+)?)?\/?$/i);
+      const comixSeries = comix?.[1] || '';
+      const comixChapter = comix?.[2] || '';
+      const seriesSource = comixSeries ? address.origin + address.pathname.split('/').slice(0, 3).join('/') : '';
       return {
         url: address.href, source: address.origin + address.pathname,
         name: cuu ? 'Cứu Truyện' : mangaPlus ? 'MANGA Plus' : address.hostname,
         title: typeof title === 'string' ? title.trim().slice(0, 400) : '',
-        cuu, cuuManga, mangaPlus, mangadexChapter
+        cuu, cuuManga, mangaPlus, mangadexChapter, comixSeries, comixChapter, seriesSource
       };
     } catch { return null; }
   }
@@ -30,7 +35,8 @@ const MTReader = (() => {
     const visible = node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible';
     const og = key => document.querySelector('meta[property="og:' + key + '"]')?.content || '';
     const webReader = !target.cuu && !target.mangadexChapter;
-    const reader = document.querySelector('#chapter-content, #reading-detail, .chapter-content, .reader-pages, [data-reader-pages]') ||
+    const reader = (target.comixChapter && document.querySelector('main.rpage-main')) ||
+      document.querySelector('#chapter-content, #reading-detail, .chapter-content, .reader-pages, [data-reader-pages]') ||
       (webReader && document.querySelector('.reading-content, #readerarea'));
     const chapterLabel = /(?:\b(?:chapter|chap|ch\.|chương|episode|ep\.)|第|ตอนที่)\s*#?\s*(\d+(?:[.,]\d+)?)/i;
     const chapterPath = /(?:^|[\/_-])(?:chapters?|chap|ch|chuong|episodes?|ep)(?:[\/_-]|$)/i;
@@ -61,14 +67,16 @@ const MTReader = (() => {
         .map(node => (node.getAttribute('aria-label') || read(node)).match(chapterLabel)?.[1])
         .find(Boolean) || '';
     const title = read(book) || (heading && !chapterLabel.test(read(heading)) ? read(heading) : '') ||
-      docName.split(/\s+[|–—-]\s+/).find(part => !chapterLabel.test(part) &&
+      docName.split(/\s+[|·–—-]\s+/).find(part => !chapterLabel.test(part) &&
         !/^(?:cứu truyện|cuutruyen|\d+)$/i.test(part)) || docName;
-    const chapterPage = target.cuu && cuuPath ? !!cuuPath[2] : !!(chapterPath.test(routePath(current)) || chapter || reader);
+    const chapterPage = target.comixSeries ? !!target.comixChapter :
+      target.cuu && cuuPath ? !!cuuPath[2] : !!(chapterPath.test(routePath(current)) || chapter || reader);
     const chapterList = (entries, includeCurrent, limit) => {
       const listed = new Map();
       for (const {link, url} of entries) {
         const path = routePath(url);
         if (bookPath && !path.startsWith(bookPath + '/chapters/')) continue;
+        if (target.comixSeries && !path.startsWith(new URL(target.seriesSource).pathname + '/')) continue;
         if (seriesPrefix && !path.startsWith(seriesPrefix)) continue;
         const key = urlKey(url);
         if (!includeCurrent && key === urlKey(current)) continue;
@@ -95,7 +103,8 @@ const MTReader = (() => {
       urlKey(url) !== urlKey(current) && !chapterPath.test(routePath(url)) &&
       /^(?:(?:see|view|show)\s+)?(?:all\s+chapters|chapter\s+list|danh sách chương|tất cả chương)(?:\s*[›»→↗▾])?$/i
         .test(tidy(link.getAttribute('aria-label') || read(link))));
-    const catalogUrl = bookPath && cuuPath[2] ? location.origin + bookPath : catalog?.url?.href || '';
+    const catalogUrl = target.comixChapter ? target.seriesSource :
+      bookPath && cuuPath[2] ? location.origin + bookPath : catalog?.url?.href || '';
     if (action === 'catalog') {
       if (!catalogUrl || target.catalogUrl !== catalogUrl) return null;
       const address = new URL(catalogUrl);
@@ -151,6 +160,7 @@ const MTReader = (() => {
     };
     const pageNodes = () => [...candidateRoot.querySelectorAll('img, canvas')].filter(node => {
       if (!visible(node) || node.closest('header, nav, footer, aside, [hidden], [aria-hidden="true"]')) return false;
+      if (target.comixChapter) return node.matches('.rpage-page__img') && !!pageNumber(node) && !!imageURL(node);
       if (node.tagName === 'CANVAS') return node.width >= 240 && node.height >= 240;
       if (node.complete && node.naturalWidth >= 240 && node.naturalHeight >= 240) return true;
       if (!webReader) return false;
@@ -160,23 +170,33 @@ const MTReader = (() => {
       return !!imageURL(node) && !!(numbered || branded || (candidateRoot === reader && width >= 240));
     });
     let scanLimited = false;
+    const comixPages = new Map();
+    const collectComix = () => {
+      if (!target.comixChapter) return;
+      for (const node of pageNodes()) {
+        const number = pageNumber(node), url = imageURL(node);
+        if (number && url) comixPages.set(number, {number, url, key: JSON.stringify([number, url])});
+      }
+    };
     if ((action === 'scan' || action === 'batch-scan') && webReader && chapterPage) {
-      const area = document.scrollingElement || document.documentElement;
-      const original = {left: scrollX, top: scrollY, behavior: 'instant'};
+      const area = target.comixChapter && reader ? reader : document.scrollingElement || document.documentElement;
+      const original = {left: area.scrollLeft, top: area.scrollTop, behavior: 'instant'};
       const deadline = performance.now() + (action === 'batch-scan' ? 75000 : 12000);
       let stable = 0;
       try {
-        window.scrollTo({top: 0, behavior: 'instant'});
+        area.scrollTo({top: 0, behavior: 'instant'});
         while (location.href === target.url && performance.now() < deadline && stable < 2) {
+          const nearBottom = area.scrollTop + area.clientHeight >= area.scrollHeight - 2;
+          await new Promise(resolve => setTimeout(resolve, nearBottom ? 450 : 160));
+          collectComix();
           const height = area.scrollHeight;
-          const bottom = scrollY + innerHeight >= height - 2;
-          window.scrollBy({top: Math.max(1, Math.round(innerHeight * .85)), behavior: 'instant'});
-          await new Promise(resolve => setTimeout(resolve, bottom ? 450 : 100));
+          const bottom = area.scrollTop + area.clientHeight >= height - 2;
+          if (!bottom) area.scrollBy({top: Math.max(1, Math.round(area.clientHeight * .82)), behavior: 'instant'});
           stable = bottom && height === area.scrollHeight ? stable + 1 : 0;
         }
         scanLimited = stable < 2;
       } finally {
-        if (location.href === target.url) window.scrollTo(original);
+        if (location.href === target.url) area.scrollTo(original);
       }
       if (location.href !== target.url) return null;
     }
@@ -207,7 +227,7 @@ const MTReader = (() => {
     }
 
     const seen = new Set();
-    const pages = candidates.flatMap((node, index) => {
+    let pages = candidates.flatMap((node, index) => {
       const number = pageNumber(node);
       const url = webReader ? imageURL(node) : '';
       const artwork = url || (node.tagName === 'IMG' ? node.currentSrc || node.src : '');
@@ -222,12 +242,20 @@ const MTReader = (() => {
       pages.sort((a, b) => a.number - b.number);
     }
     if (requested) {
-      const detected = pages.find(page => page.key === requested.key && (page.url || page.index === requested.index));
+      let detected = pages.find(page => page.key === requested.key && (page.url || page.index === requested.index));
+      // A scanned Comix page may retain its numbered slot after its image unmounts.
+      if (!detected && target.comixChapter && Number.isInteger(requested.number) &&
+          requested.number >= 1 && requested.number <= 100 &&
+          requested.key === JSON.stringify([requested.number, requested.url]) &&
+          reader?.querySelector('.rpage-page[data-page="' + requested.number + '"]')) {
+        detected = {url: requested.url};
+      }
       if (!detected) return {error: 'Ảnh trong tab đã thay đổi. Hãy mở lại popup.'};
       const node = candidates[detected.index];
-      const canvas = node.tagName === 'CANVAS' ? node : document.createElement('canvas');
+      const canvas = node?.tagName === 'CANVAS' ? node : document.createElement('canvas');
       let blob;
       try {
+        if (!node || target.comixChapter) throw new Error('Read the Comix image URL');
         if (detected.url && (!node.complete || detected.url !== (node.currentSrc || node.src) ||
             node.naturalWidth < 240 || node.naturalHeight < 240)) throw new Error('Image pending');
         if ((node.naturalWidth || node.width) * (node.naturalHeight || node.height) > 32_000_000) {
@@ -241,7 +269,7 @@ const MTReader = (() => {
         blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       } catch {
         if (node === canvas) return {error: 'Trang đọc không cho xuất ảnh đã hiển thị.'};
-        const address = webURL(detected.url || node.currentSrc || node.src);
+        const address = webURL(detected.url || node?.currentSrc || node?.src);
         if (!address) {
           return {error: 'Trang đọc không cho xuất ảnh đã hiển thị.'};
         }
@@ -282,9 +310,12 @@ const MTReader = (() => {
       return {data};
     }
 
+    if (comixPages.size) pages = [...comixPages.values()].sort((a, b) => a.number - b.number);
+    const comixTotal = target.comixChapter && reader?.querySelectorAll('.rpage-page[data-page]').length;
     const chapters = chapterList(links, false, webReader ? 3000 : 100);
     const numberedPages = pages.length > 0 && pages.every(page => page.number);
-    const pageGaps = numberedPages && !pages.every((page, index) => page.number === index + 1);
+    const pageGaps = (numberedPages && !pages.every((page, index) => page.number === index + 1)) ||
+      Boolean(comixTotal && comixTotal > pages.length);
     return {title, chapter, chapterPage, cover: og('image'), chapters, catalogUrl, scanLimited, pageGaps,
       pages: pages.length <= 100 ? pages : [], overLimit: pages.length > 100};
   }

@@ -1541,9 +1541,11 @@ class Library(QWidget):
 
     def open_work(self, work_id):
         previous = self.work_id
-        self.work_id = work_id
         if work_id:
             with database() as db:
+                redirect = db.execute("SELECT work FROM browser_work_redirects WHERE alias=?", (work_id,)).fetchone()
+                if redirect:
+                    work_id = redirect[0]
                 work = db.execute("""
                     SELECT w.*, c.tags, c.status FROM works w
                     LEFT JOIN work_catalog c ON c.work=w.id WHERE w.id=?
@@ -1552,9 +1554,8 @@ class Library(QWidget):
                                        (work_id,)).fetchall()
         else:
             work = None
-        if work is None:
-            self.work_id = None
-        else:
+        self.work_id = work_id if work is not None else None
+        if work is not None:
             description = work["description"] or ""
             source = ""
             if ID.fullmatch(work_id):
