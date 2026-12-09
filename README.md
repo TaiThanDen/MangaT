@@ -1,10 +1,12 @@
 # MangaT
 
+**[Download for Windows](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Setup-x64.exe)** · **[Download for Ubuntu](https://github.com/TaiThanDen/MangaT/releases/latest/download/mangat_amd64.deb)** · **[Download Chrome extension](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Chrome.zip)**
+
 [Tiếng Việt](README.vi.md) · [Linux installation](docs/INSTALL.md) · [Runtime source](runtime/) · [Project status](docs/work/STATUS.md)
 
 MangaT is an open-source desktop reader for AI-assisted manga translation. Its goal is to let readers import a chapter, choose a language, and keep reading while MangaT handles OCR, translation and lettering. A local library keeps source pages, reading progress, translations and story context together.
 
-**Status · Source-installable Qt prototype.**
+**Status · Qt prototype with CPU installers for Windows and Ubuntu.**
 
 This repo contains the [desktop app](runtime/), [Chrome extension](runtime/mangat_extension/), [documentation](docs/README.md) and [starter embedding data and builder](runtime/embedding/README.md).
 
@@ -16,9 +18,11 @@ This repo contains the [desktop app](runtime/), [Chrome extension](runtime/manga
 - Pair MangaDex editions for comparison and try chapter-aware context for terminology and forms of address. These features are experimental. Some preview and memory operations require Gemini.
 - Keep the library on your computer. The app creates its own SQLite database on first use. An optional local SQLite embedding index is read-only.
 
-The documented starting point is Linux x86-64. MangaT-specific binaries and Chrome Web Store packages are pending. Novel/EPUB support, shared knowledge packs and release-quality translation benchmarks are still open. See the [evidence and limitations](docs/work/STATUS.md).
+Chrome users can load the release ZIP as an unpacked extension. The desktop installer registers the connection to MangaT. Novel/EPUB support, shared knowledge packs and release-quality translation benchmarks are still open. See the [evidence and limitations](docs/work/STATUS.md).
 
-## Quick start on Linux
+## Build from source on Linux
+
+For the Windows and Ubuntu installer steps and setup of the release Chrome ZIP, see the [installation guide](docs/INSTALL.md#cài-từ-github-releases).
 
 Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). Use the CPU setup first if you have no supported NVIDIA environment.
 

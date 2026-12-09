@@ -1,6 +1,6 @@
 # Project status
 
-MangaT includes a Qt desktop prototype, the Chrome companion and native host under [runtime](../../runtime/). Use the [installation guide](../INSTALL.md) to build and run it from source.
+MangaT includes a Qt desktop prototype, the Chrome companion and native host under [runtime](../../runtime/). Use the [installation guide](../INSTALL.md) for release installers or a source checkout.
 
 | Component | Status |
 | --- | --- |
@@ -11,4 +11,4 @@ MangaT includes a Qt desktop prototype, the Chrome companion and native host und
 | Optional embedding | Prototype. Use a compatible local read-only index or create one with the [starter builder](../../runtime/embedding/README.md). |
 | Source browser, Novel, EPUB and shared packs | Proposed. See the [roadmap](ROADMAP.md). |
 
-No binary release, hosted service or default paid provider is specified here. The [developer evaluation guide](../quality/EVALUATION.md) defines verification and release checks. The [decision register](../decisions/DECISIONS.md) tracks requirements and open choices.
+The CPU packages for Windows, Ubuntu and the Chrome companion are on [GitHub Releases](https://github.com/TaiThanDen/MangaT/releases). The [developer evaluation guide](../quality/EVALUATION.md) defines verification and release checks. The [decision register](../decisions/DECISIONS.md) tracks requirements and open choices.

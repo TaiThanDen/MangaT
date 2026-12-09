@@ -1,8 +1,23 @@
-# Cài và sử dụng MangaT trên Linux
+# Cài và sử dụng MangaT
 
 [Giới thiệu](../README.vi.md) · [English quick start](../README.md) · [Mã nguồn app và extension](../runtime/)
 
-## 1. Chuẩn bị
+## Cài từ GitHub Releases
+
+Tải bộ cài CPU và tiện ích tương ứng từ [trang phát hành](https://github.com/TaiThanDen/MangaT/releases/latest).
+
+- **Windows 11 x64** · mở `MangaT-Setup-x64.exe`. Cài xong tìm **MangaT** trong Start Menu hoặc mở shortcut trên Desktop nếu đã chọn tạo.
+- **Ubuntu Desktop x86-64** · mở terminal trong thư mục chứa gói vừa tải và chạy `sudo apt install ./mangat_amd64.deb`. Tìm **MangaT** trong danh sách ứng dụng. Bộ cài được kiểm tra trên Ubuntu 24.04.
+
+Để gửi chương từ Chrome, cài bộ desktop trước. Giải nén `MangaT-Chrome.zip`, vào `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** rồi chọn thư mục `MangaT-Chrome` vừa giải nén. Giữ thư mục đó ở nguyên vị trí. Bộ cài desktop đăng ký native host cho Google Chrome. [Hướng dẫn nạp tiện ích của Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
+
+Trên Comix, mở chương ở chế độ cuộn dọc rồi chọn **Dịch chương này** trong tiện ích hoặc **Dịch chương này trong MangaT** từ menu chuột phải. Trên trang bộ truyện, dùng **Tải nhiều chương** và cấp quyền đọc trang khi Chrome hỏi. Sau khi lượt tải được xác nhận, có thể đóng popup. Giữ tab chương đang đọc mở nếu gửi trực tiếp từ tab đó. Các chương nhập từ cùng ID truyện Comix được xếp chung một bộ. Khi nhập lại từ bộ đã bị tách, app chuyển các chương cũ về cùng bộ và giữ ID chương, trang đã lưu và bản dịch.
+
+Nếu Chrome trên Ubuntu vẫn trỏ đến bản cài từ mã nguồn cũ, chạy `.venv/bin/python desktop_qt_ui/mangat_native.py --unregister-chrome` từ checkout runtime cũ rồi mở lại Chrome để dùng cấu hình do gói `.deb` cài.
+
+## Cài từ mã nguồn trên Linux
+
+### 1. Chuẩn bị
 
 Hướng dẫn dành cho máy Linux x86-64 có giao diện desktop. Chuẩn bị Git, Bash, [uv](https://docs.astral.sh/uv/getting-started/installation/), kết nối mạng và dung lượng trống cho môi trường Python cùng model tải về. Script chọn Python 3.12 qua uv. Google Chrome là tùy chọn nếu bạn muốn gửi trang sang app bằng extension.
 
@@ -20,7 +35,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 Nếu Qt báo thiếu plugin `xcb`, kiểm tra thư viện Qt của bản phân phối. Trên Ubuntu/Debian, `libxcb-cursor0` và `libxkbcommon-x11-0` là hai gói cần kiểm tra trước. [Phụ thuộc Qt trên Linux](https://doc.qt.io/qt-6/linux-requirements.html)
 
-## 2. Cài app từ terminal
+### 2. Cài app từ terminal
 
 ```bash
 git clone https://github.com/TaiThanDen/MangaT.git
@@ -42,7 +57,7 @@ Một số model phát hiện chữ, OCR và xóa chữ được tải riêng kh
 
 Trong các bản có trình kiểm tra phát hành MangaT, mục **Giới thiệu → Cập nhật phần mềm** kiểm tra bản phát hành ổn định mới nhất của repo MangaT trên GitHub. Thông báo chỉ xuất hiện khi bản phát hành có số phiên bản cao hơn bản đang chạy. Khi có bản mới, dùng **Mở trang phát hành** để xem hướng dẫn cài đặt. [Trang phát hành MangaT](https://github.com/TaiThanDen/MangaT/releases)
 
-## 3. Kết nối extension Google Chrome
+### 3. Kết nối extension Google Chrome
 
 Từ thư mục runtime, đăng ký host cho tài khoản Linux hiện tại:
 
@@ -61,7 +76,7 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 
 Đây là luồng cài thủ công trong Chrome. App cũng nhận link MangaDex trực tiếp nên có thể dùng khi chưa nạp extension. [Hướng dẫn Load unpacked của Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
-## 4. Đọc và dịch chương đầu tiên
+### 4. Đọc và dịch chương đầu tiên
 
 1. Mở **Thư viện MangaT**, dán đường dẫn MangaDex rồi bấm **Nhập link**. Với link truyện, dùng **Lấy danh sách chương**, chọn chương, rồi **Tải / Đọc**.
 2. Để dịch, mở **API Management** trong app và cấu hình trình dịch bạn có quyền sử dụng. Chọn cùng trình dịch trong cấu hình tác vụ. Có thể dùng OpenAI hoặc Gemini nếu tài khoản, model và endpoint hỗ trợ tác vụ đã chọn. Một số thao tác đối chiếu và bộ nhớ trong prototype dùng Gemini.
@@ -69,7 +84,7 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 
 Đọc ảnh nguồn đã tải không cần khóa dịch. Giữ khóa trong cài đặt local. [Cấu hình API của runtime](../runtime/doc/en/API_CONFIG.md) · [Luồng sử dụng prototype](product/USER_FLOWS.md#mangadex-companion-prototype)
 
-## 5. Thư viện SQLite và kho embedding
+### 5. Thư viện SQLite và kho embedding
 
 Repo có sẵn [dữ liệu tiếng Việt và công cụ tạo kho SQLite mẫu](../runtime/embedding/README.md). Chọn nhà cung cấp Qwen bên dưới rồi tạo kho tại máy. Kho mẫu gồm 12 câu thoại gốc để thử truy xuất theo giọng thoại.
 
