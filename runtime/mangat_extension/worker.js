@@ -1,6 +1,18 @@
 importScripts('common.js', 'mangadex_tab.js', 'mangaplus_tab.js', 'reader_tab.js', 'web_batch.js');
 
 const mangaDex = 'https://mangadex.org/*';
+const comixChapterAction = 'mangat-comix-chapter';
+
+chrome.runtime.onConnect.addListener(port => {
+  if (port.name !== comixChapterAction || port.sender?.id !== chrome.runtime.id) return;
+  port.onMessage.addListener(request => {
+    if (request?.kind !== 'web-tab-import') return;
+    const acknowledge = reply => {
+      try { port.postMessage(reply); } catch { /* Popup closed after starting the job. */ }
+    };
+    MTWebBatch.handle(request).then(acknowledge, error => acknowledge({error: error.message}));
+  });
+});
 
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return;
@@ -22,20 +34,30 @@ chrome.runtime.onMessage.addListener((request, sender, reply) => {
   return true;
 });
 
-chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.removeAll(() => {
-  chrome.contextMenus.create({
+const menus = [
+  {
     id: 'translate', title: 'Dịch trong MangaT', contexts: ['page', 'link', 'image'],
     documentUrlPatterns: [mangaDex]
-  });
-  chrome.contextMenus.create({
+  },
+  {
     id: 'comix-translate', title: 'Dịch chương này trong MangaT', contexts: ['page', 'link', 'image'],
     documentUrlPatterns: ['https://comix.to/title/*/*']
-  });
-  chrome.contextMenus.create({
+  },
+  {
     id: 'reference', title: 'Lưu làm bản tham khảo trong MangaT',
     contexts: ['page', 'link', 'image'], documentUrlPatterns: [mangaDex]
+  }
+];
+
+// Repair missing or stale menus when Chrome starts this worker after a reload.
+for (const {id, ...properties} of menus) {
+  chrome.contextMenus.update(id, properties, () => {
+    if (!chrome.runtime.lastError) return;
+    chrome.contextMenus.create({id, ...properties}, () => {
+      if (chrome.runtime.lastError) console.warn('MangaT context menu:', chrome.runtime.lastError.message);
+    });
   });
-}));
+}
 
 // Optional extra; the app can refetch it, so one quick attempt is enough.
 async function metadata(item) {

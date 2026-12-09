@@ -72,7 +72,7 @@ const MTWebBatch = (() => {
     }
     const batch = {id: crypto.randomUUID(), title: text(request.title, 400), origin: new URL(tab.url).origin,
       seriesSource: target.seriesSource, state: 'running', tabId: tab.id,
-      chapters: [{url: tab.url, number: text(request.chapter, 40), text: text(tab.title, 180), state: 'pending'}]};
+      chapters: [{url: tab.url, number: target.comixNumber, text: text(tab.title, 180), state: 'pending'}]};
     return enqueue(batch);
   }
 
@@ -80,7 +80,6 @@ const MTWebBatch = (() => {
     if (batch.tabId === undefined && !await chrome.permissions.contains({origins: [MTReader.hostPattern(batch.origin)]})) {
       throw new Error('Chrome chưa cấp quyền đọc chương trên website này.');
     }
-    await MT.sendNative({kind: 'status'});
     await chrome.alarms.create(ALARM, {periodInMinutes: 1});
     await chrome.storage.local.remove(PAUSE);
     await save(batch);
@@ -140,6 +139,7 @@ const MTWebBatch = (() => {
       if (!prepared?.pages?.length) throw new Error(prepared?.error || 'Chưa nhận diện đủ ảnh chương MANGA Plus.');
       snapshot = {...snapshot, pages: prepared.pages};
     } else if (!target.cuu && !target.mangaPlus && snapshot?.chapterPage && !snapshot.overLimit) {
+      progress = {...progress, phase: 'scan'};
       const scanned = await MTReader.inspect(tabId, target, null, 'batch-scan');
       if (!scanned || (scanned.pages.length < snapshot.pages.length && !scanned.overLimit)) {
         throw new Error('Một số trang biến mất khi quét. Hãy thử lại.');
@@ -168,8 +168,9 @@ const MTWebBatch = (() => {
       }
       return result.data;
     };
+    progress = {...progress, phase: 'send', page: 0, total: snapshot.pages.length};
     await MTTab.sendImages({...target, ...snapshot, seriesSource: target.seriesSource || batch.seriesSource, batchCapture: batch.tabId === undefined}, {
-      title: batch.title || snapshot.title, chapter: entry.number || snapshot.chapter
+      title: batch.title || snapshot.title, chapter: target.comixNumber || entry.number || snapshot.chapter
     }, (page, total) => { progress = {...progress, page, total}; }, readImage, remoteOrigins);
   }
 

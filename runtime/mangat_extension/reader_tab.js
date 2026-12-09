@@ -12,15 +12,16 @@ const MTReader = (() => {
         address.pathname.match(/^\/(titles|viewer)\/[1-9]\d{0,11}\/?$/)?.[1];
       const mangaPlus = mangaPlusPath ? (mangaPlusPath === 'titles' ? 'title' : 'chapter') : '';
       const comix = address.origin === 'https://comix.to' &&
-        address.pathname.match(/^\/title\/([a-z0-9]+)(?:-[a-z0-9-]+)?(?:\/(\d+)(?:-chapter-[a-z0-9.-]+)?)?\/?$/i);
+        address.pathname.match(/^\/title\/([a-z0-9]+)(?:-[a-z0-9-]+)?(?:\/(\d+)(?:-chapter-([a-z0-9.,-]+))?)?\/?$/i);
       const comixSeries = comix?.[1] || '';
       const comixChapter = comix?.[2] || '';
+      const comixNumber = /^\d+(?:[.,-]\d+)?[a-z]?$/i.test(comix?.[3] || '') ? comix[3].replace(/[,-]/, '.') : '';
       const seriesSource = comixSeries ? address.origin + address.pathname.split('/').slice(0, 3).join('/') : '';
       return {
         url: address.href, source: address.origin + address.pathname,
         name: cuu ? 'Cứu Truyện' : mangaPlus ? 'MANGA Plus' : address.hostname,
         title: typeof title === 'string' ? title.trim().slice(0, 400) : '',
-        cuu, cuuManga, mangaPlus, mangadexChapter, comixSeries, comixChapter, seriesSource
+        cuu, cuuManga, mangaPlus, mangadexChapter, comixSeries, comixChapter, comixNumber, seriesSource
       };
     } catch { return null; }
   }
@@ -62,7 +63,7 @@ const MTReader = (() => {
     const book = bookPath && links.find(({link, url}) => urlPath(url) === bookPath && read(link))?.link;
     const heading = document.querySelector('main h1, article h1, h1');
     const docName = tidy(og('title') || document.title || target.title);
-    const chapter = docName.match(chapterLabel)?.[1] || read(heading).match(chapterLabel)?.[1] ||
+    const chapter = target.comixNumber || docName.match(chapterLabel)?.[1] || read(heading).match(chapterLabel)?.[1] ||
       [...document.querySelectorAll('button, [aria-label]')].filter(visible)
         .map(node => (node.getAttribute('aria-label') || read(node)).match(chapterLabel)?.[1])
         .find(Boolean) || '';
