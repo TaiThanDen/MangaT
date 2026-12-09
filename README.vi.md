@@ -1,10 +1,12 @@
 # MangaT
 
+**[Tải cho Windows](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Setup-x64.exe)** · **[Tải cho Ubuntu](https://github.com/TaiThanDen/MangaT/releases/latest/download/mangat_amd64.deb)** · **[Tải tiện ích Chrome](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Chrome.zip)**
+
 [English](README.md) · [Hướng dẫn cài đặt](docs/INSTALL.md) · [Mã nguồn app và extension](runtime/) · [Trạng thái dự án](docs/work/STATUS.md)
 
 MangaT là dự án mã nguồn mở giúp đọc manga bằng bản dịch AI có ngữ cảnh xuyên chương. Người đọc nhập truyện, chọn ngôn ngữ và đọc ngay trong app. MangaT xử lý OCR, dịch lời thoại và dàn chữ lên ảnh, đồng thời lưu thư viện, tiến độ đọc và ngữ cảnh truyện tại máy.
 
-**Trạng thái · Prototype Qt cài từ mã nguồn.**
+**Trạng thái · Prototype Qt có bộ cài CPU cho Windows và Ubuntu.**
 
 Repo này có [app desktop](runtime/), [extension Chrome](runtime/mangat_extension/), [tài liệu](docs/README.md) và [dữ liệu mẫu cùng công cụ tạo kho embedding](runtime/embedding/README.md).
 
@@ -16,9 +18,15 @@ Repo này có [app desktop](runtime/), [extension Chrome](runtime/mangat_extensi
 - Ghép hai bản phát hành MangaDex để đối chiếu và thử bộ nhớ theo chương cho thuật ngữ, xưng hô. Một số thao tác xem trước và cập nhật ngữ cảnh dùng Gemini.
 - App tạo thư viện SQLite riêng khi dùng lần đầu. Kho embedding SQLite cục bộ là tùy chọn và được mở ở chế độ chỉ đọc.
 
-Hướng dẫn hiện dành cho Linux x86-64. Bộ cài phát hành của MangaT, gói Chrome Web Store, Novel/EPUB và gói kiến thức dùng chung vẫn đang mở. Xem kết quả thử và giới hạn trong [trạng thái dự án](docs/work/STATUS.md).
+Tiện ích Chrome được phát hành dưới dạng ZIP để nạp bằng Load unpacked. Novel/EPUB và gói kiến thức dùng chung vẫn đang mở. Xem kết quả thử và giới hạn trong [trạng thái dự án](docs/work/STATUS.md).
 
-## Cài và chạy
+## Cài từ bản phát hành
+
+- **Windows 11 x64** · mở `MangaT-Setup-x64.exe`. MangaT xuất hiện trong Start Menu và có tùy chọn tạo shortcut trên Desktop.
+- **Ubuntu Desktop x64** · chạy `sudo apt install ./mangat_amd64.deb` từ thư mục tải. Mở **MangaT** trong danh sách ứng dụng.
+- **Chrome** · cài app desktop trước để đăng ký kết nối. Giải nén `MangaT-Chrome.zip`, mở `chrome://extensions`, bật **Developer mode** rồi chọn **Load unpacked** và chọn thư mục `MangaT-Chrome`.
+
+## Cài từ mã nguồn trên Linux
 
 Cài Git và [uv](https://docs.astral.sh/uv/getting-started/installation/), rồi chạy các lệnh dưới đây. Mặc định script dùng CPU.
 
