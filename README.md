@@ -1,6 +1,6 @@
 # MangaT
 
-**[Download for Windows](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Setup-x64.exe)** · **[Download for Ubuntu](https://github.com/TaiThanDen/MangaT/releases/latest/download/mangat_amd64.deb)** · **[Download Chrome extension](https://github.com/TaiThanDen/MangaT/releases/download/chrome-v0.2.2/MangaT-Chrome.zip)**
+**[Download for Windows](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Setup-x64.exe)** · **[Download for Ubuntu](https://github.com/TaiThanDen/MangaT/releases/latest/download/mangat_amd64.deb)** · **[Download Chrome extension](https://github.com/TaiThanDen/MangaT/releases/download/chrome-v0.2.3/MangaT-Chrome.zip)**
 
 [Tiếng Việt](README.vi.md) · [Linux installation](docs/INSTALL.md) · [Runtime source](runtime/) · [Project status](docs/work/STATUS.md)
 
