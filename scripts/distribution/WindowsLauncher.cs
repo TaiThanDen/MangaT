@@ -45,6 +45,9 @@ internal static class WindowsLauncher
                 return 1;
             start.FileName = Path.Combine(bundle, "python", "python.exe");
             start.Arguments += " --native " + args[0];
+            // .NET Framework creates a StreamWriter for redirected stdin.
+            // Suppress its preamble so Python receives the binary frame unchanged.
+            Console.InputEncoding = new System.Text.UnicodeEncoding(false, false);
             start.RedirectStandardInput = true;
             start.RedirectStandardOutput = true;
             using (var process = Process.Start(start))

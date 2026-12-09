@@ -189,7 +189,7 @@ def _set_windows_app_user_model_id():
         import ctypes
 
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-            'manga.translator.ui.1.0'
+            "com.mangat.MangaT"
         )
     except Exception:
         logging.exception("Failed to set Windows AppUserModelID")

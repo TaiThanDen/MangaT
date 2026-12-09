@@ -28,8 +28,8 @@ Name: "desktopicon"; Description: "Create a MangaT desktop shortcut"
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\MangaT"; Filename: "{app}\MangaT.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\MangaT"; Filename: "{app}\MangaT.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\MangaT"; Filename: "{app}\MangaT.exe"; WorkingDir: "{app}"; AppUserModelID: "com.mangat.MangaT"
+Name: "{userdesktop}\MangaT"; Filename: "{app}\MangaT.exe"; WorkingDir: "{app}"; AppUserModelID: "com.mangat.MangaT"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\com.mangat.library"; ValueType: string; ValueData: "{app}\com.mangat.library.json"; Flags: uninsdeletevalue uninsdeletekeyifempty
