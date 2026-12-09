@@ -1,0 +1,75 @@
+name: Publish verified MangaT v3.0.5
+
+on:
+  push:
+    branches: [codex/mangat-publish-3.0.5]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '48197063685'
+      BUILD_SHA: 84f87fc25c9f2f40962f86f954c2c0ebf567cd0b
+      RELEASE_TAG: v3.0.5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the exact build run passed
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$BUILD_RUN" --json headSha,conclusion --jq '.headSha + " " + .conclusion')" = "$BUILD_SHA success"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN }}
+          path: release-assets
+          pattern: '{Windows,Ubuntu-and-Chrome}'
+          merge-multiple: true
+      - name: Verify the files and generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          test "$(dpkg-deb -f mangat_amd64.deb Version)" = "${RELEASE_TAG#v}"
+          test "$(dpkg-deb -f mangat_amd64.deb Architecture)" = amd64
+          file MangaT-Setup-x64.exe | grep -q 'PE32'
+          unzip -tq MangaT-Chrome.zip
+          for name in worker.js web_batch.js reader_tab.js status.js; do
+            unzip -p MangaT-Chrome.zip "MangaT-Chrome/$name" | cmp - "../runtime/mangat_extension/$name"
+          done
+          unzip -p MangaT-Chrome.zip MangaT-Chrome/manifest.json | python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["version"]=="0.2.1" and m["icons"]["128"]'
+          sha256sum MangaT-Setup-x64.exe mangat_amd64.deb MangaT-Chrome.zip > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Upload draft and verify GitHub asset digests
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" release-assets/MangaT-Setup-x64.exe release-assets/mangat_amd64.deb \
+            release-assets/MangaT-Chrome.zip release-assets/SHA256SUMS.txt --target "$BUILD_SHA" \
+            --title "MangaT $RELEASE_TAG" --notes-file .github/releases/3.0.5.md --draft
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name=="v3.0.5" and .draft)' > release.json
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          release = json.loads(Path("release.json").read_text())
+          assert release["draft"]
+          local = Path("release-assets")
+          expected = {"MangaT-Setup-x64.exe", "mangat_amd64.deb", "MangaT-Chrome.zip", "SHA256SUMS.txt"}
+          assert {asset["name"] for asset in release["assets"]} == expected
+          for asset in release["assets"]:
+              file = local / asset["name"]
+              with file.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+              assert asset["state"] == "uploaded" and asset["size"] == file.stat().st_size
+              assert asset["digest"] == "sha256:" + digest, asset["name"]
+          PY
+      - name: Publish the verified release
+        run: gh release edit "$RELEASE_TAG" --draft=false --latest
