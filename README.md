@@ -1,46 +1,51 @@
-# MangaT
+<p align="center">
+  <img src="docs/assets/mangat-logo.png" width="152" height="94" alt="">
+</p>
 
-**[Download for Windows](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Setup-x64.exe)** · **[Download for Ubuntu](https://github.com/TaiThanDen/MangaT/releases/latest/download/mangat_amd64.deb)** · **[Download Chrome extension](https://github.com/TaiThanDen/MangaT/releases/download/chrome-v0.2.3/MangaT-Chrome.zip)**
+<h1 align="center">MangaT</h1>
 
-[Tiếng Việt](README.vi.md) · [Linux installation](docs/INSTALL.md) · [Runtime source](runtime/) · [Project status](docs/work/STATUS.md)
+<p align="center">Read and translate manga on your desktop with a local library.</p>
 
-MangaT is an open-source desktop reader for AI-assisted manga translation. Its goal is to let readers import a chapter, choose a language, and keep reading while MangaT handles OCR, translation and lettering. A local library keeps source pages, reading progress, translations and story context together.
+<p align="center">
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-Setup-x64.exe"><img src="https://img.shields.io/badge/Windows%20%20.EXE-2563EB?style=for-the-badge" alt="Download MangaT for Windows"></a>
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/mangat_amd64.deb"><img src="https://img.shields.io/badge/Ubuntu%20%20.DEB-B93812?style=for-the-badge&amp;logo=ubuntu&amp;logoColor=white" alt="Download MangaT for Ubuntu"></a>
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-Chrome.zip"><img src="https://img.shields.io/badge/Chrome%20%20.ZIP-126554?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Download the MangaT extension for Chrome"></a>
+</p>
 
-**Status · Qt prototype with CPU installers for Windows and Ubuntu.**
+<p align="center">Desktop 3.0.6 · Chrome 0.2.4<br><a href="README.vi.md">Tiếng Việt</a> · <a href="#get-started">Get started</a> · <a href="https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.6">Release notes</a></p>
 
-This repo contains the [desktop app](runtime/), [Chrome extension](runtime/mangat_extension/), [documentation](docs/README.md) and [starter embedding data and builder](runtime/embedding/README.md).
+## Get started
 
-## What you can try
+| Download | First step |
+| --- | --- |
+| [Windows x64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-Setup-x64.exe) | On Windows 11, run the installer and open **MangaT** from Start. The installer offers a desktop shortcut. |
+| [Ubuntu amd64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/mangat_amd64.deb) | On Ubuntu 24.04 LTS, run `sudo apt install ./mangat_amd64.deb` from your Downloads folder, then open **MangaT** from the app menu. |
+| [Chrome extension](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-Chrome.zip) | Unzip the file. At `chrome://extensions`, enable **Developer mode** and use **Load unpacked** to select the `MangaT-Chrome` folder. |
 
-- Send a MangaDex title or chapter from Google Chrome, or paste its URL into the app's MangaT library.
-- Read locally cached chapters, switch between available source and translated pages, and resume from the last page. The reader supports single pages, spreads and continuous layouts.
-- Translate a chapter with a provider you configure. The pipeline detects text, runs OCR, translates, removes source lettering and renders translated text.
-- Pair MangaDex editions for comparison and try chapter-aware context for terminology and forms of address. These features are experimental. Some preview and memory operations require Gemini.
-- Keep the library on your computer. The app creates its own SQLite database on first use. An optional local SQLite embedding index is read-only.
+The Windows and Ubuntu installers register the Chrome connection during setup. You can load the extension first and install the desktop app later. [Check the file hashes](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/SHA256SUMS.txt).
 
-The Chrome ZIP is available as an unpacked extension. Novel/EPUB support, shared knowledge packs and release-quality translation benchmarks are still open. See the [evidence and limitations](docs/work/STATUS.md).
+## Read your first chapter
 
-## Install the release
+1. Paste a MangaDex link in MangaT or click **Dịch chương này** in the Chrome extension on a supported reader. The extension can also scan a range of chapters and look for the cover on the series page.
+2. In the library, use **Gộp truyện** to link entries for the same work from different sources. The saved chapter files and translations stay available.
+3. Configure a translation provider, choose the target language, and start reading. MangaT runs OCR, translates dialogue and lays it out over the artwork. The library and reading progress are stored locally.
 
-- **Windows 11 x64** · open `MangaT-Setup-x64.exe`. Setup adds MangaT to Start and offers a desktop shortcut.
-- **Ubuntu Desktop x64** · run `sudo apt install ./mangat_amd64.deb` from your download folder. Open **MangaT** from the applications menu.
-- **Chrome** · install the desktop app first to register its connection. Extract `MangaT-Chrome.zip`, open `chrome://extensions`, enable **Developer mode**, and select the `MangaT-Chrome` folder with **Load unpacked**.
+<details>
+<summary>Install from source on Linux</summary>
 
-## Build from source on Linux
-
-Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). Use the CPU setup first if you have no supported NVIDIA environment.
+Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/), then run:
 
 ```bash
 git clone https://github.com/TaiThanDen/MangaT.git
 cd MangaT
 bash scripts/install_linux.sh
-cd runtime
-.venv/bin/python -m desktop_qt_ui.main
 ```
 
-For the Chrome companion, run `.venv/bin/python desktop_qt_ui/mangat_native.py --register-chrome` from the runtime folder. In Chrome, open `chrome://extensions`, enable Developer mode, and load the runtime's `mangat_extension/` directory with **Load unpacked**. The app accepts MangaDex links directly if you skip the extension. [Chrome extension setup](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
+See the [full installation guide](docs/INSTALL.md) for dependencies, GPU setup, and registering the Chrome host on a source install.
 
-The [Linux guide](docs/INSTALL.md) covers GPU setup, the first import and translation, and a starter SQLite embedding index you can build locally with a configured Qwen provider. Model weights are obtained separately.
+</details>
+
+[Desktop source for this release](https://github.com/TaiThanDen/MangaT/tree/v3.0.6/runtime) · [Runtime fork](https://github.com/TaiThanDen/manga-translator-ui) · [Project status and verification](docs/work/STATUS.md)
 
 ## Documentation and contributing
 
@@ -53,4 +58,4 @@ Run `python3 scripts/check_docs.py` and `git diff --check` for documentation cha
 
 ## Licensing and data
 
-This repository uses [Apache-2.0](LICENSE) for original contributions. The runtime uses [GPL-3.0](runtime/LICENSE.txt). Third-party models, fonts, dictionaries and datasets retain their own terms. The repositories exclude personal libraries, provider credentials, browser sessions, and manga pages and translations acquired for research. [Data sources and permissions](docs/data/SOURCES.md)
+This repository uses [Apache-2.0](LICENSE) for original contributions. The runtime fork uses [GPL-3.0](https://github.com/TaiThanDen/manga-translator-ui/blob/main/LICENSE.txt). Third-party models, fonts, dictionaries and datasets retain their own terms. The repositories exclude personal libraries, provider credentials, browser sessions, and manga pages and translations acquired for research. [Data sources and permissions](docs/data/SOURCES.md)
