@@ -1,10 +1,10 @@
 importScripts('common.js', 'mangadex_tab.js', 'mangaplus_tab.js', 'reader_tab.js', 'web_batch.js');
 
 const mangaDex = 'https://mangadex.org/*';
-const comixChapterAction = 'mangat-comix-chapter';
+const webChapterAction = 'mangat-web-chapter';
 
 chrome.runtime.onConnect.addListener(port => {
-  if (port.name !== comixChapterAction || port.sender?.id !== chrome.runtime.id) return;
+  if (port.name !== webChapterAction || port.sender?.id !== chrome.runtime.id) return;
   port.onMessage.addListener(request => {
     if (request?.kind !== 'web-tab-import') return;
     const acknowledge = reply => {
@@ -41,7 +41,9 @@ const menus = [
   },
   {
     id: 'comix-translate', title: 'Dịch chương này trong MangaT', contexts: ['page', 'link', 'image'],
-    documentUrlPatterns: ['https://comix.to/title/*/*']
+    documentUrlPatterns: ['https://comix.to/title/*/*', 'https://mangaplus.shueisha.co.jp/viewer/*',
+      '*://*/*/chapter/*', '*://*/*/chapters/*', '*://*/chapters/*',
+      '*://*/*/chapter-*', '*://*/chapter-*', '*://*/*/chuong-*', '*://*/chuong-*']
   },
   {
     id: 'reference', title: 'Lưu làm bản tham khảo trong MangaT',
@@ -85,9 +87,9 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     try {
       await MTWebBatch.handle({kind: 'web-tab-import', tabId: tab.id, source: info.pageUrl});
       badge = '…';
-      message = 'Đang nhập chương Comix. Mở MangaT để xem chương hoặc popup để xem tiến độ.';
+      message = 'Đang quét chương. Mở tiện ích để xem tiến độ.';
     } catch (error) {
-      message = error.message || 'Không thể nhập chương Comix.';
+      message = error.message || 'Không thể nhập chương.';
     }
   } else if (item) {
     try {

@@ -137,7 +137,7 @@ const MTReader = (() => {
       if (chapterPage && !entries.some(({url}) => urlKey(url) === urlKey(current))) return null;
       return {chapters: chapterList(entries, true, 3000)};
     }
-    const candidateRoot = reader?.querySelector('img, canvas') ? reader :
+    const candidateRoot = reader && (!target.mangadexChapter || reader.querySelector('img, canvas')) ? reader :
       (target.cuu || target.mangadexChapter ? document : document.querySelector('main, article') || document);
     const pageLabel = webReader ? /(?:^|\|\s*)(?:page|trang|image)\s*#?\s*(\d+)(?:\s*(?:of|\/)\s*\d+)?$/i :
       /^(?:page|trang)\s*#?\s*(\d+)(?:\s*(?:of|\/)\s*\d+)?$/i;
@@ -164,47 +164,94 @@ const MTReader = (() => {
       if (target.comixChapter) return node.matches('.rpage-page__img') && !!pageNumber(node) && !!imageURL(node);
       if (node.tagName === 'CANVAS') return node.width >= 240 && node.height >= 240;
       if (node.complete && node.naturalWidth >= 240 && node.naturalHeight >= 240) return true;
-      if (!webReader) return false;
+      if (target.mangadexChapter) return false;
       const numbered = pageNumber(node);
       const branded = node.matches('.chapter-img, .wp-manga-chapter-img, .page-image');
       const width = parseInt(node.getAttribute('width'), 10) || node.getBoundingClientRect().width;
       return !!imageURL(node) && !!(numbered || branded || (candidateRoot === reader && width >= 240));
     });
-    let scanLimited = false;
-    const comixPages = new Map();
-    const collectComix = () => {
-      if (!target.comixChapter) return;
-      for (const node of pageNodes()) {
-        const number = pageNumber(node), url = imageURL(node);
-        if (number && url) comixPages.set(number, {number, url, key: JSON.stringify([number, url])});
-      }
+    const chapterNodes = () => {
+      const nodes = chapterPage ? pageNodes() : [];
+      return target.cuu && nodes.some(node => node.tagName === 'CANVAS') ?
+        nodes.filter(node => node.tagName === 'CANVAS') : nodes;
     };
-    if ((action === 'scan' || action === 'batch-scan') && webReader && chapterPage) {
-      const area = target.comixChapter && reader ? reader : document.scrollingElement || document.documentElement;
-      const original = {left: area.scrollLeft, top: area.scrollTop, behavior: 'instant'};
-      const deadline = performance.now() + (action === 'batch-scan' ? 75000 : 12000);
-      let stable = 0;
+    const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const position = area => ({left: area.scrollLeft, top: area.scrollTop, behavior: 'instant'});
+    const scrollArea = () => {
+      const documentArea = document.scrollingElement || document.documentElement;
+      const first = chapterNodes()[0] || reader?.querySelector('[data-page], img, canvas') || reader;
+      for (let node = first; node && node !== documentArea; node = node.parentElement) {
+        if (/^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY) &&
+            node.clientHeight && node.scrollHeight > node.clientHeight) return node;
+      }
+      return documentArea;
+    };
+    const describePages = nodes => {
+      const seen = new Set();
+      return nodes.flatMap((node, index) => {
+        const number = pageNumber(node);
+        const url = target.mangadexChapter ? '' : imageURL(node);
+        const artwork = url || (node.tagName === 'IMG' ? node.currentSrc || node.src : '');
+        const key = url ? JSON.stringify([number, url]) : [node.tagName, node.naturalWidth || node.width,
+          node.naturalHeight || node.height, number, artwork].join('|');
+        const identity = artwork && (webReader && number ? key : artwork);
+        if (identity && seen.has(identity)) return [];
+        if (identity) seen.add(identity);
+        return [{index, key, number, ...(url && {url})}];
+      });
+    };
+    const expectedCount = () => {
+      const total = reader?.dataset.totalPages || reader?.dataset.pageCount;
+      if (/^[1-9]\d{0,3}$/.test(total)) return Number(total);
+      const scope = reader || candidateRoot;
+      const slots = target.comixChapter ? scope.querySelectorAll('.rpage-page[data-page]') : [];
+      return chapterNodes().reduce((count, node) => {
+        const label = node.getAttribute('alt') || node.getAttribute('aria-label') || '';
+        const advertised = label.match(/(?:page|trang|image)\s*#?\s*\d+\s*(?:of|\/)\s*([1-9]\d{0,3})\s*$/i)?.[1];
+        return Math.max(count, Number(advertised) || 0);
+      }, slots.length);
+    };
+    let scanLimited = false;
+    let walked;
+    let expected = 0;
+    if (action === 'batch-scan' && !target.mangadexChapter && chapterPage) {
+      const area = scrollArea();
+      const original = position(area);
+      const deadline = performance.now() + 75000;
+      const captured = new Map();
+      let settled = 0;
       try {
         area.scrollTo({top: 0, behavior: 'instant'});
-        while (location.href === target.url && performance.now() < deadline && stable < 2) {
-          const nearBottom = area.scrollTop + area.clientHeight >= area.scrollHeight - 2;
-          await new Promise(resolve => setTimeout(resolve, nearBottom ? 450 : 160));
-          collectComix();
+        while (location.href === target.url && performance.now() < deadline && captured.size <= 100) {
           const height = area.scrollHeight;
           const bottom = area.scrollTop + area.clientHeight >= height - 2;
-          if (!bottom) area.scrollBy({top: Math.max(1, Math.round(area.clientHeight * .82)), behavior: 'instant'});
-          stable = bottom && height === area.scrollHeight ? stable + 1 : 0;
+          await pause(bottom ? 500 : 160);
+          const before = captured.size;
+          const nodes = chapterNodes();
+          for (const page of describePages(nodes)) {
+            const offset = Math.round(nodes[page.index].getBoundingClientRect().top + area.scrollTop);
+            const id = page.number ? 'page:' + page.number : page.url || page.key + ':' + offset;
+            if (!captured.has(id)) captured.set(id, {...page, top: area.scrollTop, offset});
+          }
+          expected = Math.max(expected, expectedCount());
+          if (expected > 100) break;
+          const unchanged = height === area.scrollHeight && before === captured.size;
+          settled = bottom && unchanged ? settled + 1 : 0;
+          if (settled >= (captured.size && captured.size >= expected ? 3 : 5)) break;
+          if (area.scrollTop + area.clientHeight < area.scrollHeight - 2) {
+            area.scrollBy({top: Math.max(1, Math.round(area.clientHeight * .75)), behavior: 'instant'});
+          }
         }
-        scanLimited = stable < 2;
+        scanLimited = settled < 3 && captured.size <= 100 && expected <= 100;
+        walked = [...captured.values()];
+        // Retain descriptors in Chrome's isolated extension world for images that unmount.
+        globalThis.mangaTScan = {url: target.url, area, pages: walked};
       } finally {
         if (location.href === target.url) area.scrollTo(original);
       }
       if (location.href !== target.url) return null;
     }
-    let candidates = chapterPage ? pageNodes() : [];
-    if (target.cuu && candidates.some(node => node.tagName === 'CANVAS')) {
-      candidates = candidates.filter(node => node.tagName === 'CANVAS');
-    }
+    let candidates = chapterNodes();
     if (target.mangadexChapter) {
       const visibleArea = ({left, top, right, bottom}) =>
         Math.max(0, Math.min(right, innerWidth) - Math.max(left, 0)) *
@@ -227,98 +274,107 @@ const MTReader = (() => {
       }
     }
 
-    const seen = new Set();
-    let pages = candidates.flatMap((node, index) => {
-      const number = pageNumber(node);
-      const url = webReader ? imageURL(node) : '';
-      const artwork = url || (node.tagName === 'IMG' ? node.currentSrc || node.src : '');
-      const key = url ? JSON.stringify([number, url]) : [node.tagName, node.naturalWidth || node.width,
-        node.naturalHeight || node.height, number, artwork].join('|');
-      const identity = artwork && (webReader && number ? key : artwork);
-      if (identity && seen.has(identity)) return [];
-      if (identity) seen.add(identity);
-      return [{index, key, number, ...(url && {url})}];
-    });
+    const pages = walked || describePages(candidates);
     if (pages.every(page => page.number) && new Set(pages.map(page => page.number)).size === pages.length) {
       pages.sort((a, b) => a.number - b.number);
+    } else if (walked) {
+      pages.sort((a, b) => a.offset - b.offset);
     }
     if (requested) {
-      let detected = pages.find(page => page.key === requested.key && (page.url || page.index === requested.index));
-      // A scanned Comix page may retain its numbered slot after its image unmounts.
-      if (!detected && target.comixChapter && Number.isInteger(requested.number) &&
-          requested.number >= 1 && requested.number <= 100 &&
-          requested.key === JSON.stringify([requested.number, requested.url]) &&
-          reader?.querySelector('.rpage-page[data-page="' + requested.number + '"]')) {
-        detected = {url: requested.url};
+      const matches = page => page.key === requested.key && (page.url || page.number || page.index === requested.index);
+      const scan = globalThis.mangaTScan;
+      const cached = scan?.url === target.url && scan.pages.find(matches);
+      const detected = pages.find(matches);
+      let node = detected && candidates[detected.index];
+      const area = cached && scan.area.isConnected && scan.area;
+      let original;
+      if (area && !cached.url && (!node || !cached.number && cached.top !== area.scrollTop)) {
+        original = position(area);
+        area.scrollTo({top: cached.top, behavior: 'instant'});
+        node = null;
+        const deadline = performance.now() + 4000;
+        do {
+          await pause(120);
+          candidates = chapterNodes();
+          const found = describePages(candidates).find(matches);
+          node = found && candidates[found.index];
+        } while (!node && location.href === target.url && performance.now() < deadline);
       }
-      if (!detected) return {error: 'Ảnh trong tab đã thay đổi. Hãy mở lại popup.'};
-      const node = candidates[detected.index];
-      const canvas = node?.tagName === 'CANVAS' ? node : document.createElement('canvas');
-      let blob;
-      try {
-        if (!node || target.comixChapter) throw new Error('Read the Comix image URL');
-        if (detected.url && (!node.complete || detected.url !== (node.currentSrc || node.src) ||
-            node.naturalWidth < 240 || node.naturalHeight < 240)) throw new Error('Image pending');
-        if ((node.naturalWidth || node.width) * (node.naturalHeight || node.height) > 32_000_000) {
-          return {error: 'Ảnh vượt giới hạn kích thước.'};
-        }
-        if (node !== canvas) {
-          canvas.width = node.naturalWidth;
-          canvas.height = node.naturalHeight;
-          canvas.getContext('2d').drawImage(node, 0, 0);
-        }
-        blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      } catch {
-        if (node === canvas) return {error: 'Trang đọc không cho xuất ảnh đã hiển thị.'};
-        const address = webURL(detected.url || node?.currentSrc || node?.src);
-        if (!address) {
-          return {error: 'Trang đọc không cho xuất ảnh đã hiển thị.'};
-        }
+      const exportPage = async () => {
+        if (location.href !== target.url) return null;
+        if (!node && !cached?.url) return {error: 'Không tìm lại được ảnh đã quét trong tab.'};
+        const canvas = node?.tagName === 'CANVAS' ? node : document.createElement('canvas');
+        let blob;
         try {
-          const response = await fetch(address.href, {
-            credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(20000)
-          });
-          if (address.origin === location.origin && [401, 403].includes(response.status)) {
-            return {error: 'Trang chưa cấp quyền đọc ảnh. Kiểm tra đăng nhập và quyền đọc chương trong tab.'};
+          const url = detected?.url || cached?.url;
+          if (!node || target.comixChapter) throw new Error('Read the scanned image URL');
+          if (url && (!node.complete || url !== (node.currentSrc || node.src) ||
+              node.naturalWidth < 240 || node.naturalHeight < 240)) throw new Error('Image pending');
+          if ((node.naturalWidth || node.width) * (node.naturalHeight || node.height) > 32_000_000) {
+            return {error: 'Ảnh vượt giới hạn kích thước.'};
           }
-          if (!response.ok || !response.body) return {error: 'Máy chủ ảnh trả HTTP ' + response.status + '.'};
-          const stream = response.body.getReader();
-          const chunks = [];
-          let total = 0;
-          try {
-            for (;;) {
-              const item = await stream.read();
-              if (item.done) break;
-              total += item.value.length;
-              if (total > MAX_BYTES) return {error: 'Ảnh vượt giới hạn 24 MiB.'};
-              chunks.push(item.value);
-            }
-          } finally {
-            await stream.cancel().catch(() => {});
+          if (node !== canvas) {
+            canvas.width = node.naturalWidth;
+            canvas.height = node.naturalHeight;
+            canvas.getContext('2d').drawImage(node, 0, 0);
           }
-          blob = new Blob(chunks);
+          blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         } catch {
-          return {error: 'Trình duyệt không đọc được ảnh này từ trang.'};
+          if (node === canvas) return {error: 'Trang đọc không cho xuất ảnh đã hiển thị.'};
+          const address = webURL(detected?.url || cached?.url || node?.currentSrc || node?.src);
+          if (!address) {
+            return {error: 'Trang đọc không cho xuất ảnh đã hiển thị.'};
+          }
+          try {
+            const response = await fetch(address.href, {
+              credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(20000)
+            });
+            if (address.origin === location.origin && [401, 403].includes(response.status)) {
+              return {error: 'Trang chưa cấp quyền đọc ảnh. Kiểm tra đăng nhập và quyền đọc chương trong tab.'};
+            }
+            if (!response.ok || !response.body) return {error: 'Máy chủ ảnh trả HTTP ' + response.status + '.'};
+            const stream = response.body.getReader();
+            const chunks = [];
+            let total = 0;
+            try {
+              for (;;) {
+                const item = await stream.read();
+                if (item.done) break;
+                total += item.value.length;
+                if (total > MAX_BYTES) return {error: 'Ảnh vượt giới hạn 24 MiB.'};
+                chunks.push(item.value);
+              }
+            } finally {
+              await stream.cancel().catch(() => {});
+            }
+            blob = new Blob(chunks);
+          } catch {
+            return {error: 'Trình duyệt không đọc được ảnh này từ trang.'};
+          }
         }
+        if (!blob?.size || blob.size > MAX_BYTES) return {error: 'Không đọc được ảnh hoặc ảnh vượt 24 MiB.'};
+        const data = await new Promise((resolve, reject) => {
+          const file = new FileReader();
+          file.onload = () => resolve(String(file.result).split(',')[1]);
+          file.onerror = reject;
+          file.readAsDataURL(blob);
+        });
+        return location.href === target.url ? {data} : null;
+      };
+      try {
+        return await exportPage();
+      } finally {
+        if (original && location.href === target.url) area.scrollTo(original);
       }
-      if (!blob?.size || blob.size > MAX_BYTES) return {error: 'Không đọc được ảnh hoặc ảnh vượt 24 MiB.'};
-      const data = await new Promise((resolve, reject) => {
-        const file = new FileReader();
-        file.onload = () => resolve(String(file.result).split(',')[1]);
-        file.onerror = reject;
-        file.readAsDataURL(blob);
-      });
-      return {data};
     }
 
-    if (comixPages.size) pages = [...comixPages.values()].sort((a, b) => a.number - b.number);
-    const comixTotal = target.comixChapter && reader?.querySelectorAll('.rpage-page[data-page]').length;
     const chapters = chapterList(links, false, webReader ? 3000 : 100);
     const numberedPages = pages.length > 0 && pages.every(page => page.number);
     const pageGaps = (numberedPages && !pages.every((page, index) => page.number === index + 1)) ||
-      Boolean(comixTotal && comixTotal > pages.length);
+      (walked ? expected : expectedCount()) > pages.length;
+    const overLimit = pages.length > 100 || expected > 100;
     return {title, chapter, chapterPage, cover: og('image'), chapters, catalogUrl, scanLimited, pageGaps,
-      pages: pages.length <= 100 ? pages : [], overLimit: pages.length > 100};
+      pages: overLimit ? [] : pages, overLimit};
   }
 
   async function inspect(tabId, target, image, action) {

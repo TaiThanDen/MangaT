@@ -270,14 +270,16 @@ function renderWebReader(target, data) {
     textContent: 'Có số trang bị thiếu trong danh sách nhận diện.'}));
   if (snapshot.scanLimited) $('#actions').append(el('p', {className: 'hint',
     textContent: 'Đã hết thời gian quét. Có thể vẫn còn trang chưa nhận diện.'}));
-  if (target.comixChapter) {
-    const importChapter = el('button', {id: 'comixImport', type: 'button', className: 'full-button primary'},
+  if (target.comixChapter || target.mangaPlus === 'chapter' || snapshot.chapterPage) {
+    const importChapter = el('button', {id: 'webChapterImport', type: 'button', className: 'full-button primary',
+      disabled: !!(snapshot.overLimit || state.requestingWebBatch || state.webBatch?.state === 'running')},
       icon('translate'), 'Dịch chương này');
     importChapter.addEventListener('click', () => webBatchRequest('web-tab-import', {
       tabId: state.tabId, source: target.url, title: snapshot.title
     }));
     $('#actions').append(importChapter, el('p', {className: 'hint',
-      textContent: 'Tự cuộn để quét đủ trang, sau đó tải chương vào MangaT.'}));
+      textContent: snapshot.overLimit ? 'Mỗi chương hỗ trợ tối đa 100 ảnh.' :
+        'Tự cuộn để quét đủ trang, sau đó tải chương vào MangaT.'}));
   } else {
     addRenderedImport(target, snapshot, null, !target.cuu && !target.mangaPlus);
   }
@@ -286,32 +288,6 @@ function renderWebReader(target, data) {
   } else if (!target.comixChapter && !snapshot.pages.length && !snapshot.overLimit && snapshot.mangaPlus !== 'title') {
     details.append(el('p', {className: 'hint',
       textContent: data ? 'Chưa nhận diện được ảnh trang truyện.' : 'Chưa đọc được nội dung tab.'}));
-  }
-  if (!target.comixChapter && !target.cuu && !target.mangaPlus && snapshot.chapterPage && !snapshot.overLimit) {
-    const scan = el('button', {type: 'button', className: 'text-button', textContent: 'Quét thêm trang'});
-    scan.addEventListener('click', async () => {
-      $('#actions').querySelectorAll('button').forEach(button => { button.disabled = true; });
-      say('Đang cuộn tab để tìm thêm trang…', '', 'current');
-      try {
-        const next = await MTReader.inspect(state.tabId, target, null, 'scan');
-        if (!next) throw new Error('Tab đã chuyển trang. Hãy mở lại popup.');
-        if (next.pages.length < snapshot.pages.length && !next.overLimit) {
-          throw new Error('Trang đọc đã ẩn một số ảnh trong lúc cuộn. Số ảnh nhận diện có thể chưa đủ.');
-        }
-        say('Đã quét tab · ' + (next.overLimit ? 'vượt quá 100 ảnh' : next.pages.length + ' ảnh nhận diện được') + '.', '', 'current');
-        renderWebReader(target, next);
-        if (!state.webCatalog && !state.loadingWebCatalog) {
-          showWebChapters(state.snapshot);
-          if (!$('#seriesBox').hidden) loadWebCatalog();
-        }
-      } catch (error) {
-        say(error.message || 'Không quét được tab.', 'warn', 'current');
-        $('#actions').querySelectorAll('button').forEach(button => { button.disabled = false; });
-      }
-    });
-    const scanHint = snapshot.pages.length ? 'Trang tải động có thể còn ảnh.' : 'Tìm ảnh chưa xuất hiện trong tab.';
-    $('#actions').append(el('div', {className: 'scan-tools'},
-      el('p', {className: 'hint', textContent: scanHint}), scan));
   }
 }
 
@@ -420,8 +396,8 @@ function recomputeWebRange() {
 
 for (const id of ['#webFrom', '#webTo']) $(id).addEventListener('change', recomputeWebRange);
 
-async function queueComixChapter(payload) {
-  const port = chrome.runtime.connect({name: 'mangat-comix-chapter'});
+async function queueWebChapter(payload) {
+  const port = chrome.runtime.connect({name: 'mangat-web-chapter'});
   try {
     return await new Promise((resolve, reject) => {
       const unavailable = () => new MT.MtError('worker-unavailable', 'Trang điều khiển của tiện ích cần được nạp lại.');
@@ -446,14 +422,14 @@ async function queueComixChapter(payload) {
 async function webBatchRequest(kind, payload = {}, origins = []) {
   if (state.requestingWebBatch) return;
   state.requestingWebBatch = true;
-  if ($('#comixImport')) $('#comixImport').disabled = true;
+  if ($('#webChapterImport')) $('#webChapterImport').disabled = true;
   recomputeWebRange();
   $('#webBatchPause').disabled = $('#webBatchRetry').disabled = true;
   try {
     if (origins.length && !await chrome.permissions.request({origins})) {
       throw new Error('Chrome chưa cấp quyền đọc website hoặc máy chủ ảnh.');
     }
-    const reply = kind === 'web-tab-import' ? await queueComixChapter(payload) :
+    const reply = kind === 'web-tab-import' ? await queueWebChapter(payload) :
       await chrome.runtime.sendMessage({kind, ...payload});
     if (!reply?.ok) throw new Error(reply?.error || 'Tiện ích chưa xác nhận lượt tải.');
     say(kind === 'web-tab-import' ? 'Đã nhận lượt quét. Bạn có thể đóng popup và giữ tab chương đang mở.' : '');
@@ -493,7 +469,9 @@ $('#webBatchRetry').addEventListener('click', () => webBatchRequest('web-batch-r
 
 function renderWebBatch(batch) {
   const running = batch?.state === 'running';
-  if ($('#comixImport')) $('#comixImport').disabled = !!(running || state.requestingWebBatch);
+  if ($('#webChapterImport')) {
+    $('#webChapterImport').disabled = !!(running || state.requestingWebBatch || state.snapshot?.overLimit);
+  }
   const currentOrigin = state.snapshot?.url && new URL(state.snapshot.url).origin;
   $('#webBatchStatus').hidden = !(batch && (running || batch.origin === currentOrigin || batch.counts.failed || batch.counts.pending));
   if ($('#webBatchStatus').hidden) return;
@@ -507,7 +485,8 @@ function renderWebBatch(batch) {
   bar.value = done + failed;
   const progress = batch.progress;
   $('#webBatchDetail').textContent = [batch.title, batch.problem || (progress &&
-    [progress.chapter, progress.phase === 'scan' ? 'Đang cuộn để quét đủ trang' :
+    [progress.chapter, progress.foreground && 'Đang thử lại trong tab mới',
+      progress.phase === 'scan' ? 'Đang cuộn để quét đủ trang' :
       progress.total && 'Đang gửi ' + progress.page + '/' + progress.total + ' ảnh'].filter(Boolean).join(' · '))]
     .filter(Boolean).join(' · ');
   const errors = $('#webBatchErrors');
