@@ -14,6 +14,8 @@
 
 <p align="center">Desktop 3.0.6 · Chrome 0.2.4<br><a href="README.vi.md">Tiếng Việt</a> · <a href="#get-started">Get started</a> · <a href="https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.6">Release notes</a></p>
 
+<p align="center"><a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-demo.mp4"><strong>▶ Watch the demo</strong> · 1:54 · MP4</a></p>
+
 ## Get started
 
 | Download | First step |
