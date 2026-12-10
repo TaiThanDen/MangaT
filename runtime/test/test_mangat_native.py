@@ -16,7 +16,7 @@ from unittest import mock
 import mangat_native as native
 import mangat_store as store
 from desktop_qt_ui.mangat_library_location import move_library
-from theme_registry import companion_theme_path, save_companion_theme
+from theme_registry import companion_theme_path, save_companion_language, save_companion_theme
 
 EN = "33333333-3333-3333-3333-333333333333"
 VI = "44444444-4444-4444-4444-444444444444"
@@ -498,6 +498,18 @@ class StatusAndDuplicateTests(NativeCase):
         self.assertEqual(result["jobs"], [])
         with self.assertRaises(ValueError):
             self.send({"kind": "status"}, caller="chrome-extension://evil/")
+
+    def test_ui_language_follows_desktop_and_is_available_while_library_is_busy(self):
+        with mock.patch.object(native, "companion_gate", side_effect=store.LibraryBusy):
+            result, _ = self.send({"kind": "ui-language"}, python=False)
+            self.assertIsNone(result["uiLanguage"])
+            for locale, expected in (("vi_VN", "vi"), ("en_US", "en"), ("vi_VN", "vi"), ("ja_JP", "en")):
+                save_companion_language(locale)
+                result, launch = self.send({"kind": "ui-language"}, python=False)
+                self.assertEqual(result["uiLanguage"], expected)
+                launch.assert_not_called()
+            with self.assertRaises(ValueError):
+                self.send({"kind": "ui-language"}, caller="chrome-extension://evil/")
 
     def test_status_reports_current_desktop_theme_and_ignores_invalid_state(self):
         result, _ = self.send({"kind": "status"})

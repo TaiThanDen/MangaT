@@ -1,7 +1,8 @@
-importScripts('common.js', 'mangadex_tab.js', 'mangaplus_tab.js', 'reader_tab.js', 'web_batch.js');
+importScripts('locale.js', 'common.js', 'mangadex_tab.js', 'mangaplus_tab.js', 'reader_tab.js', 'web_batch.js');
 
 const mangaDex = 'https://mangadex.org/*';
 const webChapterAction = 'mangat-web-chapter';
+const languageAlarm = 'mangat-ui-language';
 
 chrome.runtime.onConnect.addListener(port => {
   if (port.name !== webChapterAction || port.sender?.id !== chrome.runtime.id) return;
@@ -16,14 +17,18 @@ chrome.runtime.onConnect.addListener(port => {
 
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return;
+  if (request?.kind === 'sync-ui-language') {
+    syncLanguage().then(language => reply({language}));
+    return true;
+  }
   if (['web-batch-start', 'web-batch-status', 'web-batch-pause', 'web-batch-retry', 'web-tab-import'].includes(request?.kind)) {
-    MTWebBatch.handle(request).then(reply, error => reply({error: error.message || 'MangaT không phản hồi.'}));
+    MTWebBatch.handle(request).then(reply, error => reply({error: error.message || MTLocale.t('MangaT không phản hồi.')}));
     return true;
   }
   if (request?.kind === 'submit-native') {
     const message = request.message;
     if (!message || !['title', 'chapter', 'pair'].includes(message.kind)) {
-      reply({ok: false, error: 'Yêu cầu nhập không hợp lệ.'});
+      reply({ok: false, error: MTLocale.t('Yêu cầu nhập không hợp lệ.')});
       return;
     }
     MT.sendNative(message).then(reply, error => reply({ok: false, error: MT.describe(error).text}));
@@ -51,15 +56,51 @@ const menus = [
   }
 ];
 
-// Repair missing or stale menus when Chrome starts this worker after a reload.
-for (const {id, ...properties} of menus) {
-  chrome.contextMenus.update(id, properties, () => {
-    if (!chrome.runtime.lastError) return;
-    chrome.contextMenus.create({id, ...properties}, () => {
-      if (chrome.runtime.lastError) console.warn('MangaT context menu:', chrome.runtime.lastError.message);
+// Repair missing menus after an extension reload and update their labels after locale changes.
+function updateMenus() {
+  for (const {id, title, ...options} of menus) {
+    const properties = {...options, title: MTLocale.t(title)};
+    chrome.contextMenus.update(id, properties, () => {
+      if (!chrome.runtime.lastError) return;
+      chrome.contextMenus.create({id, ...properties}, () => {
+        if (chrome.runtime.lastError) console.warn('MangaT context menu:', chrome.runtime.lastError.message);
+      });
     });
-  });
+  }
 }
+
+let languageRequest;
+let menuLanguage;
+
+async function readLanguage() {
+  const [native, cache] = await Promise.all([
+    MT.sendNative({kind: 'ui-language'}).catch(() => null),
+    chrome.storage.local.get(MTLocale.key).catch(() => ({}))
+  ]);
+  const saved = cache[MTLocale.key];
+  const language = MTLocale.valid(native?.uiLanguage) ? native.uiLanguage :
+    MTLocale.valid(saved) ? saved : 'vi';
+  MTLocale.set(language);
+  if (menuLanguage !== language) {
+    updateMenus();
+    menuLanguage = language;
+  }
+  if (language !== saved) await chrome.storage.local.set({[MTLocale.key]: language}).catch(() => {});
+  return language;
+}
+
+function syncLanguage() {
+  languageRequest ??= readLanguage().finally(() => { languageRequest = null; });
+  return languageRequest;
+}
+
+chrome.alarms.onAlarm.addListener(({name}) => {
+  if (name === languageAlarm) syncLanguage();
+});
+chrome.alarms.get(languageAlarm).then(alarm => {
+  if (!alarm) return chrome.alarms.create(languageAlarm, {periodInMinutes: 1});
+});
+syncLanguage();
 
 // Optional extra; the app can refetch it, so one quick attempt is enough.
 async function metadata(item) {
@@ -79,17 +120,18 @@ async function metadata(item) {
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  await syncLanguage();
   const item = MT.parsePage(info.linkUrl) || MT.parsePage(info.pageUrl);
-  let message = 'Hãy mở trang truyện/chương MangaDex hoặc bấm phải vào link chương.';
+  let message = MTLocale.t('Hãy mở trang truyện/chương MangaDex hoặc bấm phải vào link chương.');
   let badge = '!';
   let totalRequest;
   if (info.menuItemId === 'comix-translate' && tab?.id >= 0) {
     try {
       await MTWebBatch.handle({kind: 'web-tab-import', tabId: tab.id, source: info.pageUrl});
       badge = '…';
-      message = 'Đang quét chương. Mở tiện ích để xem tiến độ.';
+      message = MTLocale.t('Đang quét chương. Mở tiện ích để xem tiến độ.');
     } catch (error) {
-      message = error.message || 'Không thể nhập chương.';
+      message = MTLocale.diagnostic(error.message) || MTLocale.t('Không thể nhập chương.');
     }
   } else if (item) {
     try {
@@ -100,10 +142,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       }
       badge = reply.duplicate === 'done' ? 'OK' : '…';
       message = reply.duplicate === 'done'
-        ? 'Mục này đã có trong thư viện MangaT.'
-        : 'Đang chờ MangaT xử lý. Mở popup để xem tiến độ trong hàng đợi.';
+        ? MTLocale.t('Mục này đã có trong thư viện MangaT.')
+        : MTLocale.t('Đang chờ MangaT xử lý. Mở popup để xem tiến độ trong hàng đợi.');
     } catch (error) {
-      message = 'Không gửi được đến MangaT. ' + MT.describe(error).text;
+      message = MTLocale.t('Không gửi được đến MangaT. ') + MT.describe(error).text;
     }
   }
   if (tab && tab.id >= 0) {

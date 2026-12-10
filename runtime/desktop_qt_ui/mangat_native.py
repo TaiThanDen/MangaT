@@ -18,7 +18,7 @@ from mangat_store import (
     DB_NAME, FILENAME, HOST, ID, LibraryBusy, LibraryUnavailable, companion_gate, database,
     available_pages, enqueue, identifier, library_root, save_chapter_total, settings_dir,
 )
-from theme_registry import read_companion_theme
+from theme_registry import read_companion_language, read_companion_theme
 
 
 RUNTIME = Path(__file__).resolve().parents[1]
@@ -338,6 +338,8 @@ def handle(caller):
     if caller != origin():
         raise ValueError("Tiện ích Chrome không được đăng ký.")
     request = read_request()
+    if isinstance(request, dict) and request.get("kind") == "ui-language":
+        return {"ok": True, "uiLanguage": read_companion_language()}
     with companion_gate():
         return handle_request(request)
 

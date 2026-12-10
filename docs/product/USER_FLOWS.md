@@ -37,7 +37,7 @@ Reader and file tasks share the [translation API routing](#reader-controls-vs-sy
 
 ### MangaDex companion prototype
 
-The Qt desktop Prototype offers **Tiếng Việt** in **About Application → Application Preferences → Language**. The interface updates when the language changes and keeps the selection on restart. The Vietnamese locale covers the app's controls, task progress, editor notifications, and common file and color dialogs. It uses Qt's own dialogs so their controls follow the app language. MangaT displays source material, user text, and raw provider diagnostics in their original form. The reader's target language is set separately.
+The Qt desktop Prototype offers **Tiếng Việt** in **About Application → Application Preferences → Language**. The interface updates when the language changes and keeps the selection on restart. The Vietnamese locale covers the app's controls, task progress, editor notifications, and common file and color dialogs. It uses Qt's own dialogs so their controls follow the app language. MangaT displays source material, user text, and raw provider diagnostics in their original form. The reader's target language is set separately. The Chrome companion follows the desktop interface in Vietnamese or English, reading the current setting when opened and refreshing its right-click labels in the background. If the desktop setting is unavailable, it uses the last synced language or starts in Vietnamese.
 
 **About Application** links to the MangaT runtime fork and project documentation. Its **Support the Project** dialog shows VietQR and OKX payment codes for users to scan in their chosen app.
 

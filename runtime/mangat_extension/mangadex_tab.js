@@ -298,17 +298,17 @@ const MTTab = (() => {
       else resolve(reply);
     };
     native.onMessage.addListener(reply => release(reply?.ok ? null :
-      new Error(reply?.error || 'MangaT từ chối dữ liệu ảnh.'), reply));
+      new Error(reply?.error || MTLocale.t('MangaT từ chối dữ liệu ảnh.')), reply));
     native.onDisconnect.addListener(() => {
       const reason = chrome.runtime.lastError?.message;
       const message = reason ? MT.describe(new MT.MtError(MT.nativeCode(reason))).text : '';
-      disconnected = new Error(message || 'Mất kết nối với MangaT khi gửi ảnh.');
+      disconnected = new Error(message || MTLocale.t('Mất kết nối với MangaT khi gửi ảnh.'));
       release(disconnected);
     });
     function send(message) {
       if (disconnected) return Promise.reject(disconnected);
       return new Promise((resolve, reject) => {
-        pending = {resolve, reject, timer: setTimeout(() => release(new Error('MangaT không trả lời kịp.')), 30000)};
+        pending = {resolve, reject, timer: setTimeout(() => release(new Error(MTLocale.t('MangaT không trả lời kịp.'))), 30000)};
         try { native.postMessage(message); } catch (e) { release(e); }
       });
     }

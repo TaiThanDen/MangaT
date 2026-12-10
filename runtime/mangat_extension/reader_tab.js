@@ -28,7 +28,7 @@ const MTReader = (() => {
 
   // Every call is confined to the requested reader tab. For a rendered canvas,
   // Chrome's normal origin checks still apply when it exports a PNG.
-  async function readPage(target, requested, action) {
+  async function readPage(target, requested, action, labels) {
     if (location.href !== target.url) return null;
     const MAX_BYTES = 24 * 1024 * 1024;
     const tidy = value => (value || '').replace(/\s+/g, ' ').trim().slice(0, 400);
@@ -94,7 +94,7 @@ const MTReader = (() => {
         const old = listed.get(key);
         if ((!old && listed.size < limit) || (old?.navigation && !navigation)) {
           if (!url.hash.startsWith('#/')) url.hash = '';
-          listed.set(key, {url: url.href, text: previous ? 'Chương trước' : next ? 'Chương sau' : text || 'Chương ' + number,
+          listed.set(key, {url: url.href, text: previous ? labels.previous : next ? labels.next : text || labels.chapter + number,
             number: number || '', navigation, current: key === urlKey(current)});
         }
       }
@@ -386,7 +386,9 @@ const MTReader = (() => {
   async function inspect(tabId, target, image, action) {
     if (target.mangaPlus) return MTMangaPlus.inspect(tabId, target, image ? 'image' : action, image);
     const [execution] = await chrome.scripting.executeScript({target: {tabId}, func: readPage,
-      args: [target, image || null, action || null]});
+      args: [target, image || null, action || null, {
+        previous: MTLocale.t('Chương trước'), next: MTLocale.t('Chương sau'), chapter: MTLocale.t('Chương ')
+      }]});
     return execution?.result;
   }
 
@@ -489,26 +491,26 @@ const MTReader = (() => {
     if (target.mangaPlus) {
       const result = await MTMangaPlus.inspect(tabId, target, 'catalog');
       if (result?.chapters.length) return result.chapters;
-      throw new Error('Không đọc được menu chương của MANGA Plus.');
+      throw new Error(MTLocale.t('Không đọc được menu chương của MANGA Plus.'));
     }
     if (!target.cuuManga) {
       const result = await inspect(tabId, target, null, 'catalog');
       if (result?.chapters?.length) return result.chapters;
-      throw new Error(result?.status ? 'HTTP ' + result.status : 'Không đọc được danh sách chương.');
+      throw new Error(result?.status ? 'HTTP ' + result.status : MTLocale.t('Không đọc được danh sách chương.'));
     }
     const [execution] = await chrome.scripting.executeScript({target: {tabId}, func: readCuuCatalog,
       args: [{source: target.source, cuuManga: target.cuuManga}]});
     const result = execution?.result;
-    if (!result?.chapters) throw new Error(result?.status ? 'HTTP ' + result.status : 'Không đọc được danh sách từ Cứu Truyện.');
+    if (!result?.chapters) throw new Error(result?.status ? 'HTTP ' + result.status : MTLocale.t('Không đọc được danh sách từ Cứu Truyện.'));
     const root = new URL('/mangas/' + target.cuuManga + '/chapters/', target.source).href;
     const seen = new Set();
     return result.chapters.sort((a, b) => (Number.isFinite(b.order) ? b.order : -1) -
       (Number.isFinite(a.order) ? a.order : -1)).flatMap(row => {
       if (!Number.isSafeInteger(row.id) || row.id < 1 || seen.has(row.id)) return [];
       seen.add(row.id);
-      const title = row.number ? 'Chương ' + row.number : '';
+      const title = row.number ? MTLocale.t('Chương ') + row.number : '';
       return [{url: root + row.id, number: row.number,
-        text: [title, row.name].filter(Boolean).join(' · ') || 'Chương #' + row.id}];
+        text: [title, row.name].filter(Boolean).join(' · ') || MTLocale.t('Chương #') + row.id}];
     });
   }
 
@@ -533,7 +535,7 @@ const MTReader = (() => {
       const address = new URL(snapshot.url);
       if (!address.hash.startsWith('#/')) address.hash = '';
       if (!entries.has(address.href)) entries.set(address.href, {
-        url: address.href, number: snapshot.chapter, text: 'Chương ' + snapshot.chapter, current: true
+        url: address.href, number: snapshot.chapter, text: MTLocale.t('Chương ') + snapshot.chapter, current: true
       });
     }
     const rows = [...entries.values()];
