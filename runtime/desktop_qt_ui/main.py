@@ -509,7 +509,7 @@ def main():
     # 只调度一次：250ms 后的第二轮完整激活序列对已显示窗口毫无必要，
     # 且是启动阶段窗口闪烁的来源
     QTimer.singleShot(0, finalize_window_activation)
-    QTimer.singleShot(0, main_window.show_first_run_device_settings)
+    QTimer.singleShot(0, main_window.show_first_run_setup)
 
     # 4. 启动事件循环
     ret = app.exec()

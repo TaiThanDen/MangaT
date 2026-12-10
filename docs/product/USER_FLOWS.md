@@ -2,6 +2,14 @@
 
 Status: proposed interaction specification implementing the [requirements](REQUIREMENTS.md).
 
+## First launch
+
+When MangaT creates a new user config, it shows six screens for welcome, an Editor introduction, language preferences, API setup, optional embedding, and opening the library. The interface language defaults to the system choice. The translation language defaults to the configured target and initializes both Reader and general translation. The setup can be skipped. CPU/GPU, text detection, cleanup, and batch defaults are selected for the computer and can be adjusted later in Settings.
+
+Import and reading can start without a connection. The API step embeds the existing connection manager so a user can add and save a connection during setup. **Open API Connections** also opens the full manager. The user chooses the provider and model for the intended translation feature, supplies a key if the provider requires it, and enters a base URL only for a custom endpoint. **Continue** moves to the optional embedding step. Existing user configs do not trigger the first-launch screens.
+
+On the embedding screen, **Cài embedding** downloads the compatible Vietnamese dialogue index and installs the local Qwen model if neither a local model nor a configured embedding connection is available. MangaT reuses a compatible index it already finds. The screen shows download and extraction progress and supports cancellation, retry, and **Bỏ qua**. Reader uses the installed assets automatically after setup. The embedding model helps retrieve style examples in Vietnamese Reader translation. A translator connection is still configured separately. [Installation and manual setup](../INSTALL.md).
+
 ## Workspace
 
 ```text
