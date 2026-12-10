@@ -71,6 +71,10 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 
 ## 5. Thư viện SQLite và kho embedding
 
+Từ v3.0.8, khi MangaT tạo cấu hình người dùng mới, bước **Thêm ngữ cảnh bản dịch** xuất hiện sau phần thiết lập API. Chọn **Cài embedding** để app tải, kiểm tra và cài tự động. Lượt cài mới cần tải khoảng 2,5 GB. Bạn có thể bỏ qua, theo dõi tiến độ, hủy hoặc thử lại. MangaT dùng lại kho tương thích hay kết nối embedding đã được cấu hình nếu tìm thấy. Kết nối trình dịch được thiết lập riêng.
+
+Nếu bạn đã dùng app hoặc muốn đặt tệp ở vị trí riêng, làm theo hướng dẫn cài thủ công bên dưới.
+
 Tải gói SQLite Qwen 512 chiều tùy chọn, đối chiếu SHA-256 rồi giải nén tệp `canonical_rag_v2_vec.sqlite3` vào thư mục bạn chọn. Kho nghiên cứu có vector và lời thoại OCR, được app mở ở chế độ chỉ đọc. Gói ZIP được phát hành riêng với bộ cài. [Tải kho Qwen](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.zip) · [SHA-256](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.sha256).
 
 Thoát MangaT rồi đặt `MANGAT_RAG_DB` thành đường dẫn tuyệt đối đến tệp SQLite vừa giải nén trước khi mở app.

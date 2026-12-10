@@ -7,26 +7,26 @@
 <p align="center">Đọc và dịch manga ngay trên máy tính, với thư viện lưu tại máy.</p>
 
 <p align="center">
-  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Setup-x64.exe"><img src="https://img.shields.io/badge/Windows%20%20.EXE-2563EB?style=for-the-badge" alt="Tải MangaT cho Windows"></a>
-  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/mangat_amd64.deb"><img src="https://img.shields.io/badge/Ubuntu%20%20.DEB-B93812?style=for-the-badge&amp;logo=ubuntu&amp;logoColor=white" alt="Tải MangaT cho Ubuntu"></a>
-  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Chrome.zip"><img src="https://img.shields.io/badge/Chrome%20%20.ZIP-126554?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Tải tiện ích MangaT cho Chrome"></a>
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.8/MangaT-Setup-x64.exe"><img src="https://img.shields.io/badge/Windows%20%20.EXE-2563EB?style=for-the-badge" alt="Tải MangaT cho Windows"></a>
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.8/mangat_amd64.deb"><img src="https://img.shields.io/badge/Ubuntu%20%20.DEB-B93812?style=for-the-badge&amp;logo=ubuntu&amp;logoColor=white" alt="Tải MangaT cho Ubuntu"></a>
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.8/MangaT-Chrome.zip"><img src="https://img.shields.io/badge/Chrome%20%20.ZIP-126554?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Tải tiện ích MangaT cho Chrome"></a>
 </p>
 
-<p align="center">Desktop 3.0.7 · Chrome 0.2.5<br><a href="README.md">English</a> · <a href="#bắt-đầu">Bắt đầu</a> · <a href="https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.7">Ghi chú phiên bản</a></p>
+<p align="center">Desktop 3.0.8 · Chrome 0.2.5<br><a href="README.md">English</a> · <a href="#bắt-đầu">Bắt đầu</a> · <a href="https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.8">Ghi chú phiên bản</a></p>
 
 https://github.com/user-attachments/assets/4bca1b3e-af1a-4dba-8a13-a9f9794d099e
 
-**Kho embedding Qwen tùy chọn.** Tải và giải nén kho SQLite nghiên cứu, rồi cấu hình kết nối embedding Qwen trong MangaT. [Tải kho Qwen 512 chiều](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.zip) · [Hướng dẫn cài đặt](docs/INSTALL.md#5-thư-viện-sqlite-và-kho-embedding).
+**Embedding tùy chọn.** Khi mở app lần đầu, chọn **Cài embedding** để tự tải và thiết lập truy xuất trên máy. Bạn cũng có thể cài thủ công. [Tải kho Qwen 512 chiều](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.zip) · [Hướng dẫn cài đặt](docs/INSTALL.md#5-thư-viện-sqlite-và-kho-embedding).
 
 ## Bắt đầu
 
 | Tải xuống | Bước đầu tiên |
 | --- | --- |
-| [Windows x64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Setup-x64.exe) | Trên Windows 11, mở bộ cài rồi tìm **MangaT** trong Start Menu. Bộ cài có tùy chọn tạo biểu tượng Desktop. |
-| [Ubuntu amd64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/mangat_amd64.deb) | Trên Ubuntu 24.04 LTS, chạy `sudo apt install ./mangat_amd64.deb` từ thư mục đã tải, rồi mở **MangaT** từ danh sách ứng dụng. |
-| [Tiện ích Chrome](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Chrome.zip) | Giải nén ZIP, mở `chrome://extensions`, bật **Developer mode** rồi chọn **Load unpacked** và nạp thư mục `MangaT-Chrome`. |
+| [Windows x64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.8/MangaT-Setup-x64.exe) | Trên Windows 11, mở bộ cài rồi tìm **MangaT** trong Start Menu. Bộ cài có tùy chọn tạo biểu tượng Desktop. |
+| [Ubuntu amd64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.8/mangat_amd64.deb) | Trên Ubuntu 24.04 LTS, chạy `sudo apt install ./mangat_amd64.deb` từ thư mục đã tải, rồi mở **MangaT** từ danh sách ứng dụng. |
+| [Tiện ích Chrome](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.8/MangaT-Chrome.zip) | Giải nén ZIP, mở `chrome://extensions`, bật **Developer mode** rồi chọn **Load unpacked** và nạp thư mục `MangaT-Chrome`. |
 
-Bộ cài Windows và Ubuntu tự đăng ký kết nối với Chrome. Bạn có thể nạp tiện ích trước rồi cài app sau. [Kiểm tra mã SHA-256](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/SHA256SUMS.txt).
+Bộ cài Windows và Ubuntu tự đăng ký kết nối với Chrome. Bạn có thể nạp tiện ích trước rồi cài app sau. [Kiểm tra mã SHA-256](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.8/SHA256SUMS.txt).
 
 ## Đọc chương đầu tiên
 
