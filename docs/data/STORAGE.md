@@ -45,7 +45,7 @@ Canonical SQL save precedes a retryable/idempotent index update. Keep one clear 
 
 ### Optional SQLite embedding index
 
-The Qt prototype reads a compatible 512-dimensional SQLite index through `MANGAT_RAG_DB`. See the [starter dataset and builder](../../runtime/embedding/README.md) for a redistributable example. When a remote embedding provider is configured, the app sends selected OCR text to that provider and searches locally. Reader translation still works without an embedding index.
+The Qt prototype reads a compatible 512-dimensional SQLite index through `MANGAT_RAG_DB`. Get the optional Qwen research archive from [GitHub Releases](../INSTALL.md#5-thư-viện-sqlite-và-kho-embedding), or use the [starter dataset and builder](../../runtime/embedding/README.md) to build a small example. The research archive is a separate release asset. When a remote embedding provider is configured, the app sends selected OCR text to that provider and searches locally. Reader translation still works without an embedding index.
 
 ## Media layers and cache
 

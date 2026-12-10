@@ -7,24 +7,26 @@
 <p align="center">Read and translate manga on your desktop with a local library.</p>
 
 <p align="center">
-  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-Setup-x64.exe"><img src="https://img.shields.io/badge/Windows%20%20.EXE-2563EB?style=for-the-badge" alt="Download MangaT for Windows"></a>
-  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/mangat_amd64.deb"><img src="https://img.shields.io/badge/Ubuntu%20%20.DEB-B93812?style=for-the-badge&amp;logo=ubuntu&amp;logoColor=white" alt="Download MangaT for Ubuntu"></a>
-  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-Chrome.zip"><img src="https://img.shields.io/badge/Chrome%20%20.ZIP-126554?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Download the MangaT extension for Chrome"></a>
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Setup-x64.exe"><img src="https://img.shields.io/badge/Windows%20%20.EXE-2563EB?style=for-the-badge" alt="Download MangaT for Windows"></a>
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/mangat_amd64.deb"><img src="https://img.shields.io/badge/Ubuntu%20%20.DEB-B93812?style=for-the-badge&amp;logo=ubuntu&amp;logoColor=white" alt="Download MangaT for Ubuntu"></a>
+  <a href="https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Chrome.zip"><img src="https://img.shields.io/badge/Chrome%20%20.ZIP-126554?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Download the MangaT extension for Chrome"></a>
 </p>
 
-<p align="center">Desktop 3.0.6 · Chrome 0.2.4<br><a href="README.vi.md">Tiếng Việt</a> · <a href="#get-started">Get started</a> · <a href="https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.6">Release notes</a></p>
+<p align="center">Desktop 3.0.7 · Chrome 0.2.5<br><a href="README.vi.md">Tiếng Việt</a> · <a href="#get-started">Get started</a> · <a href="https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.7">Release notes</a></p>
 
 https://github.com/user-attachments/assets/4bca1b3e-af1a-4dba-8a13-a9f9794d099e
+
+**Optional Qwen embedding database.** Download and extract the research SQLite archive, then set up MangaT’s Qwen embedding connection. [Download the Qwen 512-dimensional archive](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.zip) · [Setup instructions](docs/INSTALL.md#5-thư-viện-sqlite-và-kho-embedding).
 
 ## Get started
 
 | Download | First step |
 | --- | --- |
-| [Windows x64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-Setup-x64.exe) | On Windows 11, run the installer and open **MangaT** from Start. The installer offers a desktop shortcut. |
-| [Ubuntu amd64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/mangat_amd64.deb) | On Ubuntu 24.04 LTS, run `sudo apt install ./mangat_amd64.deb` from your Downloads folder, then open **MangaT** from the app menu. |
-| [Chrome extension](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/MangaT-Chrome.zip) | Unzip the file. At `chrome://extensions`, enable **Developer mode** and use **Load unpacked** to select the `MangaT-Chrome` folder. |
+| [Windows x64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Setup-x64.exe) | On Windows 11, run the installer and open **MangaT** from Start. The installer offers a desktop shortcut. |
+| [Ubuntu amd64](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/mangat_amd64.deb) | On Ubuntu 24.04 LTS, run `sudo apt install ./mangat_amd64.deb` from your Downloads folder, then open **MangaT** from the app menu. |
+| [Chrome extension](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Chrome.zip) | Unzip the file. At `chrome://extensions`, enable **Developer mode** and use **Load unpacked** to select the `MangaT-Chrome` folder. |
 
-The Windows and Ubuntu installers register the Chrome connection during setup. You can load the extension first and install the desktop app later. [Check the file hashes](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.6/SHA256SUMS.txt).
+The Windows and Ubuntu installers register the Chrome connection during setup. You can load the extension first and install the desktop app later. [Check the file hashes](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/SHA256SUMS.txt).
 
 ## Read your first chapter
 

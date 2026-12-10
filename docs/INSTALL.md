@@ -71,12 +71,31 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 
 ## 5. Thư viện SQLite và kho embedding
 
+Tải gói SQLite Qwen 512 chiều tùy chọn, đối chiếu SHA-256 rồi giải nén tệp `canonical_rag_v2_vec.sqlite3` vào thư mục bạn chọn. Kho nghiên cứu có vector và lời thoại OCR, được app mở ở chế độ chỉ đọc. Gói ZIP được phát hành riêng với bộ cài. [Tải kho Qwen](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.zip) · [SHA-256](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.sha256).
+
+Thoát MangaT rồi đặt `MANGAT_RAG_DB` thành đường dẫn tuyệt đối đến tệp SQLite vừa giải nén trước khi mở app.
+
+**Ubuntu với bộ cài DEB**
+
+```bash
+MANGAT_RAG_DB="/path/to/canonical_rag_v2_vec.sqlite3" mangat
+```
+
+**Windows với bộ cài mặc định**
+
+```powershell
+$env:MANGAT_RAG_DB = 'C:\path\to\canonical_rag_v2_vec.sqlite3'
+& "$env:LOCALAPPDATA\Programs\MangaT\MangaT.exe"
+```
+
+Trong **Kết nối API → Embedding**, cấu hình nhà cung cấp tương thích Qwen3-Embedding-0.6B, bấm **Kiểm tra kết nối embedding** rồi **Lưu**. Xem các lựa chọn bên dưới.
+
 Repo có sẵn [dữ liệu tiếng Việt và công cụ tạo kho SQLite mẫu](../runtime/embedding/README.md). Chọn nhà cung cấp Qwen bên dưới rồi tạo kho tại máy. Kho mẫu gồm 12 câu thoại gốc để thử truy xuất theo giọng thoại.
 
 | Dữ liệu | Cách dùng |
 | --- | --- |
 | **Thư viện app** | MangaT tự tạo `library.sqlite3` trong `${XDG_DATA_HOME:-$HOME/.local/share}/mangat` khi khởi động. Thư mục này lưu cùng assets, tiến độ đọc, ngữ cảnh và bản dịch đã lưu. |
-| **Kho embedding tùy chọn** | Dùng tệp SQLite tương thích do bạn tạo. App mở kho này ở chế độ chỉ đọc. |
+| **Kho embedding tùy chọn** | Dùng gói Qwen tải xuống hoặc tệp SQLite tương thích do bạn tạo. App mở kho này ở chế độ chỉ đọc. |
 
 Sau khi tạo kho, đặt `MANGAT_RAG_DB` thành đường dẫn tệp SQLite rồi khởi động app từ thư mục runtime. Nếu thiếu kho embedding, bạn vẫn có thể nhập chương, đọc và dịch bằng trình dịch đã cấu hình. [Hướng dẫn lưu trữ](data/STORAGE.md#optional-sqlite-embedding-index)
 
