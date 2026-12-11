@@ -161,11 +161,13 @@ def failure(error):
     return "MangaT gặp lỗi không mong đợi."
 
 
-def launch(python):
+def launch(python, *, background=False):
     entry = os.environ.get("MANGAT_INSTALLED_ENTRY")
     command = [str(python), "-I", "-B", entry] if entry else [str(python), "-m", "desktop_qt_ui.main"]
     with open(os.devnull, "wb") as output:
         options = {"cwd": RUNTIME, "stdin": subprocess.DEVNULL, "stdout": output, "stderr": output}
+        if background:
+            options["env"] = {**os.environ, "MANGAT_BACKGROUND_IMPORT": "1"}
         if sys.platform == "win32":
             # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
             options["creationflags"] = 0x00000008 | 0x00000200
@@ -362,7 +364,7 @@ def handle_request(request):
         from mangat_browser_capture import receive
 
         result = receive(request, read_capture_frame, write_reply)
-        launch(python)
+        launch(python, background=request.get("backgroundCapture") is True)
         return result
     if request["kind"] == "batch":
         return batch(request, python)

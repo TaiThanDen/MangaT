@@ -2,6 +2,7 @@
 
 import base64
 import errno
+import filecmp
 import hashlib
 import json
 import re
@@ -20,7 +21,7 @@ MAX_CAPTURE_BYTES = 300 * 1024 * 1024
 MAX_CHUNK_BYTES = 36 * 1024
 PAGE_PATH = re.compile(r"/data(?:-saver)?/([a-f0-9]{32,128})/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp|gif)", re.I)
 COMIX_PATH = re.compile(
-    r"/title/([a-z0-9]+)(?:-[a-z0-9-]+)?(?:/(\d+)(?:-chapter-[a-z0-9.-]+)?)?/?",
+    r"/title/([a-z0-9]+)(?:-[a-z0-9-]+)?(?:/(\d+)(?:-chapter-[a-z0-9.,-]+)?)?/?",
     re.I,
 )
 IMAGE_SUFFIXES = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "GIF": ".gif"}
@@ -47,12 +48,12 @@ def comix_series(source):
         url = urlsplit(source or "")
     except ValueError:
         return None
-    if url.scheme != "https" or url.netloc != "comix.to":
+    if url.scheme != "https" or url.netloc not in ("comix.li", "comix.to"):
         return None
     match = COMIX_PATH.fullmatch(url.path)
     if not match:
         return None
-    return match[1].lower(), f"https://comix.to/title/{url.path.split('/')[2]}"
+    return match[1].lower(), f"{url.scheme}://{url.netloc}/title/{url.path.split('/')[2]}"
 
 
 def group_comix_works(db, work, series_id):
@@ -60,7 +61,8 @@ def group_comix_works(db, work, series_id):
     # and file paths stay intact, including existing reads and translations.
     rows = db.execute("""
         SELECT id, description FROM works
-        WHERE id LIKE 'local-work-tab-%' AND id<>? AND description LIKE 'https://comix.to/title/%'
+        WHERE id LIKE 'local-work-tab-%' AND id<>?
+          AND (description LIKE 'https://comix.li/title/%' OR description LIKE 'https://comix.to/title/%')
           AND NOT EXISTS (SELECT 1 FROM browser_work_redirects r WHERE r.alias=works.id)
         ORDER BY updated DESC, id
     """, (work,)).fetchall()
@@ -76,11 +78,44 @@ def linked_comix_destination(db, current, series_id):
         return store.canonical_work(db, current)
     rows = db.execute("""
         SELECT r.work, w.description FROM browser_work_redirects r
-        JOIN works w ON w.id=r.alias WHERE w.description LIKE 'https://comix.to/title/%'
+        JOIN works w ON w.id=r.alias
+        WHERE w.description LIKE 'https://comix.li/title/%' OR w.description LIKE 'https://comix.to/title/%'
     """)
     destinations = {row["work"] for row in rows if (url := comix_series(row["description"])) and url[0] == series_id}
     if len(destinations) == 1:
         return store.link_work(db, destinations.pop(), current)
+    return current
+
+
+def linked_rendered_destination(db, work, source, title, number, pages):
+    """Require matching page bytes from a numbered release before linking across hosts."""
+    current = store.canonical_work(db, work)
+    if current != work or not title or not number or len(pages) < 3:
+        return current
+    source_host = urlsplit(source).hostname
+    rows = db.execute("""
+        SELECT w.id, w.description, c.pages
+        FROM works w JOIN chapters c ON c.work=w.id
+        WHERE w.id LIKE 'local-work-tab-%' AND w.id<>? AND w.title=? COLLATE NOCASE AND c.number=?
+        LIMIT 17
+    """, (work, title, number)).fetchall()
+    if len(rows) > 16:
+        return current
+    destinations = set()
+    for row in rows:
+        try:
+            other = urlsplit(row["description"] or "")
+            if other.scheme not in ("https", "http") or not other.hostname or other.hostname == source_host:
+                continue
+            existing = store.available_pages(row["pages"])
+            if len(existing) == len(pages) and all(
+                filecmp.cmp(old, new, shallow=False) for old, new in zip(existing, pages)
+            ):
+                destinations.add(row["id"])
+        except (OSError, ValueError, TypeError):
+            continue
+    if len(destinations) == 1:
+        return store.link_work(db, destinations.pop(), work)
     return current
 
 
@@ -242,10 +277,17 @@ def register_capture(request, edition_key, source_url, identity, pages, numbers,
         db.execute(
             "INSERT INTO works(id,title,cover,original_lang,description) VALUES(?,?,?,NULL,?) "
             "ON CONFLICT(id) DO UPDATE SET title=coalesce(?,works.title), "
-            "cover=coalesce(excluded.cover,works.cover), updated=CURRENT_TIMESTAMP",
-            (work, name or urlsplit(source_url).hostname, cover, series_url or source_url, name or None),
+            "cover=coalesce(excluded.cover,works.cover), "
+            "description=coalesce(?,works.description), updated=CURRENT_TIMESTAMP",
+            (work, name or urlsplit(source_url).hostname, cover, series_url or source_url, name or None,
+             series_url if comix else None),
         )
-        destination = linked_comix_destination(db, work, comix_id) if comix else store.canonical_work(db, work)
+        if comix:
+            destination = linked_comix_destination(db, work, comix_id)
+        elif series_url:
+            destination = linked_rendered_destination(db, work, source_url, name, number, pages)
+        else:
+            destination = store.canonical_work(db, work)
         if destination != work and cover:
             current = db.execute("SELECT cover FROM works WHERE id=?", (destination,)).fetchone()[0]
             if not current or not Path(current).is_file():
@@ -258,9 +300,12 @@ def register_capture(request, edition_key, source_url, identity, pages, numbers,
             "VALUES(?,?,?,?,?,?,?)",
             (chapter, work, number, title, language, field(request, "group", 300), json.dumps(pages)),
         )
-        conflict = "DO NOTHING" if request.get("batchCapture") is True else "DO UPDATE SET state='pending', error=''"
+        batch = request.get("batchCapture") is True
+        role = "download" if batch else "translate"
+        metadata = '{"background":true}' if request.get("backgroundCapture") is True else None
+        conflict = "DO NOTHING" if batch else "DO UPDATE SET state='pending', error='', metadata=excluded.metadata"
         db.execute(
-            "INSERT INTO inbox(kind,item,role,metadata) VALUES('browser',?,'translate',NULL) "
-            "ON CONFLICT(kind,item,role) " + conflict, (chapter,)
+            "INSERT INTO inbox(kind,item,role,metadata) VALUES('browser',?,?,?) "
+            "ON CONFLICT(kind,item,role) " + conflict, (chapter, role, metadata)
         )
     return {"ok": True, "pages": len(pages)}

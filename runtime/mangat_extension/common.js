@@ -211,6 +211,7 @@ const MT = (() => {
   const nativeCode = text => /not found/i.test(text) ? 'host-missing'
     : /forbidden/i.test(text) ? 'host-forbidden'
     : /exit|disconnect/i.test(text) ? 'host-exited' : 'host-error';
+  const isLibraryBusy = error => error?.message?.startsWith('Thư viện đang bận.');
 
   async function sendNative(message) {
     let reply;
@@ -255,7 +256,7 @@ const MT = (() => {
 
   return {HOST, DEFAULTS, MtError, parsePage, chapterId, retryDelay, apiGet, describePage, describeManga,
     normalizeFeedItem, selectSeries, fetchFeed, chapterCount, syncChapterTotal,
-    cleanSettings, loadSettings, saveSettings, sendNative,
+    cleanSettings, loadSettings, saveSettings, sendNative, isLibraryBusy,
     nativeCode, registerCommand, describe, sleep};
 })();
 if (typeof module !== 'undefined') module.exports = MT;

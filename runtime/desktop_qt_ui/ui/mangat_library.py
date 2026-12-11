@@ -1465,7 +1465,8 @@ class Library(QWidget):
         if job:
             self.job = dict(job)
             self.future = self.executor.submit(self.import_job, self.job)
-            if job["role"] != "download" and not (
+            background_capture = job["kind"] == "browser" and self.job["metadata"] == '{"background":true}'
+            if job["role"] != "download" and not background_capture and not (
                 job["role"] == "translate" and (job["kind"], job["item"]) in self.reader_jumps
             ):
                 self.window.switchTo(self)

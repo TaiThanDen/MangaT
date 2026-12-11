@@ -315,7 +315,8 @@ const MTTab = (() => {
 
     try {
       const capture = readImage ? {mode: 'rendered', source: snapshot.source,
-        seriesSource: snapshot.seriesSource, batchCapture: snapshot.batchCapture} : {id: snapshot.id};
+        seriesSource: snapshot.seriesSource, batchCapture: snapshot.batchCapture,
+        backgroundCapture: snapshot.backgroundCapture} : {id: snapshot.id};
       await send({
         ...capture, kind: 'browser-capture', count: snapshot.pages.length,
         title: info?.title || snapshot.title, chapter: info?.chapter || snapshot.chapter,

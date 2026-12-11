@@ -1,19 +1,7 @@
 importScripts('locale.js', 'common.js', 'mangadex_tab.js', 'mangaplus_tab.js', 'reader_tab.js', 'web_batch.js');
 
 const mangaDex = 'https://mangadex.org/*';
-const webChapterAction = 'mangat-web-chapter';
 const languageAlarm = 'mangat-ui-language';
-
-chrome.runtime.onConnect.addListener(port => {
-  if (port.name !== webChapterAction || port.sender?.id !== chrome.runtime.id) return;
-  port.onMessage.addListener(request => {
-    if (request?.kind !== 'web-tab-import') return;
-    const acknowledge = reply => {
-      try { port.postMessage(reply); } catch { /* Popup closed after starting the job. */ }
-    };
-    MTWebBatch.handle(request).then(acknowledge, error => acknowledge({error: error.message}));
-  });
-});
 
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return;
@@ -21,7 +9,8 @@ chrome.runtime.onMessage.addListener((request, sender, reply) => {
     syncLanguage().then(language => reply({language}));
     return true;
   }
-  if (['web-batch-start', 'web-batch-status', 'web-batch-pause', 'web-batch-retry', 'web-tab-import'].includes(request?.kind)) {
+  if (['web-batch-start', 'web-batch-status', 'web-batch-pause', 'web-batch-retry', 'web-tab-import',
+      'web-series-catalog', 'web-series-cover'].includes(request?.kind)) {
     MTWebBatch.handle(request).then(reply, error => reply({error: error.message || MTLocale.t('MangaT không phản hồi.')}));
     return true;
   }
@@ -45,8 +34,8 @@ const menus = [
     documentUrlPatterns: [mangaDex]
   },
   {
-    id: 'comix-translate', title: 'Dịch chương này trong MangaT', contexts: ['page', 'link', 'image'],
-    documentUrlPatterns: ['https://comix.to/title/*/*', 'https://mangaplus.shueisha.co.jp/viewer/*',
+    id: 'web-translate', title: 'Dịch chương này trong MangaT', contexts: ['page', 'link', 'image'],
+    documentUrlPatterns: ['*://*/title/*/*-chapter-*', 'https://mangaplus.shueisha.co.jp/viewer/*',
       '*://*/*/chapter/*', '*://*/*/chapters/*', '*://*/chapters/*',
       '*://*/*/chapter-*', '*://*/chapter-*', '*://*/*/chuong-*', '*://*/chuong-*']
   },
@@ -125,7 +114,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   let message = MTLocale.t('Hãy mở trang truyện/chương MangaDex hoặc bấm phải vào link chương.');
   let badge = '!';
   let totalRequest;
-  if (info.menuItemId === 'comix-translate' && tab?.id >= 0) {
+  if (info.menuItemId === 'web-translate' && tab?.id >= 0) {
     try {
       await MTWebBatch.handle({kind: 'web-tab-import', tabId: tab.id, source: info.pageUrl});
       badge = '…';
