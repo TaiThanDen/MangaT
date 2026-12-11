@@ -1,0 +1,102 @@
+name: Publish verified MangaT v3.0.9 assets
+
+on:
+  push:
+    branches: [codex/mangat-publish-v3.0.9]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_PROMPT_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm the installer run was successful
+        run: |
+          set -euo pipefail
+          run_state=$(gh run view 48807810568 -R "$GITHUB_REPOSITORY" --json headSha,conclusion --jq '.headSha + " " + .conclusion')
+          test "$run_state" = '1e1ca6ca3bf31d7a434fc5e6eab95ab8deed958a success'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48807810568
+          path: ${{ runner.temp }}/mangat-ci
+      - name: Verify, upload, and publish
+        run: |
+          set -euo pipefail
+          repo=$GITHUB_REPOSITORY
+          test "$repo" = TaiThanDen/MangaT
+          tag=v3.0.9
+          sha=1e1ca6ca3bf31d7a434fc5e6eab95ab8deed958a
+          mkdir "$RUNNER_TEMP/mangat-assets"
+          cd "$RUNNER_TEMP/mangat-assets"
+          mv "$RUNNER_TEMP/mangat-ci/Ubuntu-and-Chrome"/{mangat_amd64.deb,MangaT-Chrome.zip} .
+          mv "$RUNNER_TEMP/mangat-ci/Windows/MangaT-Setup-x64.exe" .
+          test "$(dpkg-deb -f mangat_amd64.deb Package)" = mangat
+          test "$(dpkg-deb -f mangat_amd64.deb Version)" = 3.0.9
+          test "$(dpkg-deb -f mangat_amd64.deb Architecture)" = amd64
+          unzip -tq MangaT-Chrome.zip
+          cp "$GITHUB_WORKSPACE/scripts/release-notes-3.0.9.md" release-notes.md
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import json
+          import struct
+          import hashlib
+          import base64
+          import os
+
+          with ZipFile('MangaT-Chrome.zip') as z:
+              entries = set(z.namelist())
+              manifest = json.loads(z.read('MangaT-Chrome/manifest.json'))
+              assert manifest['version'] == '0.2.6'
+              digest = hashlib.sha256(base64.b64decode(manifest['key'])).hexdigest()[:32]
+              assert digest.translate(str.maketrans('0123456789abcdef', 'abcdefghijklmnop')) == 'nlkjnfommjaegbmhoddggflcapnfkkln'
+              assert z.read('MangaT-Chrome/worker.js') == Path(os.environ['GITHUB_WORKSPACE'] + '/runtime/mangat_extension/worker.js').read_bytes()
+              assert z.read('MangaT-Chrome/reader_tab.js') == Path(os.environ['GITHUB_WORKSPACE'] + '/runtime/mangat_extension/reader_tab.js').read_bytes()
+              assert {f'MangaT-Chrome/{icon}' for icon in manifest['icons'].values()} <= entries
+          with open('MangaT-Setup-x64.exe', 'rb') as f:
+              header = f.read(64)
+              assert header[:2] == b'MZ'
+              f.seek(struct.unpack_from('<I', header, 60)[0])
+              pe = f.read(256)
+              assert pe[:4] == b'PE\0\0' and struct.unpack_from('<H', pe, 4)[0] in (0x14c, 0x8664)
+              magic = struct.unpack_from('<H', pe, 24)[0]
+              assert magic in (0x10b, 0x20b)
+              _, sig_size = struct.unpack_from('<II', pe, 24 + (112 if magic == 0x20b else 96) + 32)
+          if not sig_size:
+              with open('release-notes.md', 'a', encoding='utf-8') as out:
+                  out.write('\nBộ cài Windows chưa ký Authenticode.\n')
+          PY
+          sha256sum MangaT-Setup-x64.exe mangat_amd64.deb MangaT-Chrome.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$tag" MangaT-Setup-x64.exe mangat_amd64.deb MangaT-Chrome.zip SHA256SUMS.txt \
+            -R "$repo" --draft --target "$sha" --title "MangaT $tag" --notes-file release-notes.md
+          id=$(gh release view "$tag" -R "$repo" --json databaseId --jq '.databaseId')
+          gh api "repos/$repo/releases/$id" > draft.json
+          python3 - "$sha" <<'PY'
+          from pathlib import Path
+          import hashlib
+          import json
+          import sys
+          draft = json.loads(Path('draft.json').read_text())
+          assert draft['draft'] and draft['target_commitish'] == sys.argv[1]
+          assets = {a['name']: a for a in draft['assets']}
+          names = {'MangaT-Setup-x64.exe', 'mangat_amd64.deb', 'MangaT-Chrome.zip', 'SHA256SUMS.txt'}
+          assert set(assets) == names
+          for name, asset in assets.items():
+              path = Path(name)
+              assert asset['state'] == 'uploaded' and asset['size'] == path.stat().st_size
+              with path.open('rb') as stream:
+                  digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+              assert asset['digest'] == 'sha256:' + digest, name
+              print(name, path.stat().st_size, digest)
+          PY
+          gh release edit "$tag" -R "$repo" --draft=false --latest
+          gh api "repos/$repo/releases/latest" --jq 'select(.tag_name=="v3.0.9") | .html_url' | grep -F "/releases/tag/$tag"
