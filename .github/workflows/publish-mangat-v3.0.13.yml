@@ -23,7 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = TaiThanDen/MangaT
-          test "$(git rev-parse HEAD^)" = "$MANGAT_RELEASE_SHA"
+          git fetch --depth 1 origin "refs/tags/$MANGAT_RELEASE_TAG:refs/tags/$MANGAT_RELEASE_TAG"
+          test "$(git rev-parse "$MANGAT_RELEASE_TAG^{commit}")" = "$MANGAT_RELEASE_SHA"
           for run in 48988980741 48988934042; do
             test "$(gh run view "$run" --json headSha --jq .headSha)" = "$MANGAT_RELEASE_SHA"
             timeout 540 gh run watch "$run" --interval 15 --exit-status
