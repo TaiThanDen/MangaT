@@ -20,7 +20,8 @@ from PyQt6.QtWidgets import QApplication
 original_exec = QApplication.exec
 
 def verify_window():
-    from services.update_service import installed_update_command
+    from services.update_service import ReleaseInstaller, UpdateInfo, installed_update_command
+    from ui.main_page.pages.about_page import UpdateDialog
 
     app = QApplication.instance()
     windows = [widget for widget in app.topLevelWidgets() if widget.isVisible() and hasattr(widget, "main_view")]
@@ -30,6 +31,13 @@ def verify_window():
         and widget.main_view.about_app_description.text().startswith("MangaT ")
         for widget in windows
     )
+    if ok:
+        window = windows[0]
+        installer = ReleaseInstaller("fixture", "https://github.com/fixture", 1, "0" * 64)
+        info = UpdateInfo("3.0.13", "3.0.14", "https://github.com/fixture", "", installer)
+        dialog = UpdateDialog(info, lambda key, **values: key.format(**values), window)
+        ok = dialog.yesButton.text() == "Update Now"
+        dialog.deleteLater()
     app.exit(0 if ok else 1)
 
 def checked_exec():
@@ -75,7 +83,7 @@ def check():
         assert (work / "library/library.sqlite3").is_file()
         subprocess.run([str(python), "-I", "-B", "-c", WINDOW_CHECK, str(bundle / "mangat_entry.py")],
                        check=True, timeout=120, env=env)
-        print("Installed native host and branded Qt window passed.")
+        print("Installed native host, Qt window and Update Now button passed.")
 
 
 if __name__ == "__main__":
