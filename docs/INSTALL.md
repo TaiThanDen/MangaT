@@ -1,6 +1,24 @@
-# Cài và sử dụng MangaT trên Linux
+# Cài và sử dụng MangaT
 
 [Giới thiệu](../README.vi.md) · [English quick start](../README.md) · [Mã nguồn app và extension](../runtime/)
+
+## Cài từ GitHub Releases
+
+Tải bộ cài CPU từ [MangaT Releases](https://github.com/TaiThanDen/MangaT/releases/latest) và dùng [tiện ích Chrome mới](https://github.com/TaiThanDen/MangaT/releases/tag/chrome-v0.2.2).
+
+- **Windows 11 x64** · mở `MangaT-Setup-x64.exe`. Mở MangaT từ Start Menu hoặc shortcut Desktop.
+- **Ubuntu Desktop x64** · chạy `sudo apt install ./mangat_amd64.deb` từ thư mục tải rồi mở MangaT trong danh sách ứng dụng.
+- **Chrome** · cài app desktop trước để đăng ký native host. Giải nén `MangaT-Chrome.zip`, mở `chrome://extensions`, bật **Developer mode** rồi dùng **Load unpacked** để chọn thư mục `MangaT-Chrome`.
+
+Trên trang đọc cuộn dọc của Comix, bấm **Dịch chương này** trong popup hoặc **Dịch chương này trong MangaT** ở menu chuột phải. Tiện ích xác định chương từ đường dẫn, tự cuộn để quét đủ ảnh, khôi phục vị trí đọc rồi gửi chương vào MangaT. Có thể đóng popup sau khi lượt quét được xác nhận và giữ tab chương đang mở. Trên trang bộ truyện, dùng **Tải nhiều chương**. Sau lần nhập tiếp theo từ bộ Comix đã bị tách, MangaT xếp các chương cũ về chung một bộ và giữ tiến độ đọc cùng bản dịch đã lưu.
+
+### Cập nhật app desktop
+
+Với bản cài có trình cập nhật, MangaT kiểm tra bản phát hành ổn định khi mở app. Bạn cũng có thể bấm **Giới thiệu → Cập nhật phần mềm → Kiểm tra cập nhật**. Khi có bộ cài mới đã phát hành cho máy của bạn, bấm **Cập nhật ngay** trong popup. App hiển thị tiến độ tải, sau đó xác minh gói, đóng để cài và tự mở lại. Trên Ubuntu, hệ thống có thể yêu cầu xác thực quyền cài đặt. Chờ các tác vụ dịch hoặc nhập truyện hoàn tất trước khi cài.
+
+Để bắt đầu dùng chức năng này trên máy đang có bản cũ, cài một lần bản MangaT đầu tiên có nút **Cập nhật ngay** từ [MangaT Releases](https://github.com/TaiThanDen/MangaT/releases). Các bản cài từ mã nguồn và bộ cài thiếu thông tin xác minh sẽ hiện **Mở trang phát hành**.
+
+Các bước bên dưới dành cho bản cài từ mã nguồn.
 
 ## 1. Chuẩn bị
 
@@ -25,22 +43,27 @@ Nếu Qt báo thiếu plugin `xcb`, kiểm tra thư viện Qt của bản phân 
 ```bash
 git clone https://github.com/TaiThanDen/MangaT.git
 cd MangaT
-bash scripts/install_linux.sh cpu
-cd runtime
-.venv/bin/python -m desktop_qt_ui.main
+bash scripts/install_linux.sh
 ```
 
-[Script cài](../scripts/install_linux.sh) dùng thư mục `runtime/` trong checkout MangaT và cài phụ thuộc theo `runtime/uv.lock` vào `runtime/.venv`. Nếu lần cài bị ngắt, chạy lại cùng lệnh.
+[Script cài](../scripts/install_linux.sh) tải đúng [commit runtime được ghim](https://github.com/TaiThanDen/manga-translator-ui/commit/9835162372a386d1a40756a958ac6aa58db2bcea) và cài các phụ thuộc theo `uv.lock` vào `.venv`. Sau khi cài xong, tìm **MangaT** trong menu ứng dụng của Ubuntu. Script tạo mục `com.mangat.MangaT.desktop` trong `${XDG_DATA_HOME:-$HOME/.local/share}/applications` cho tài khoản đang dùng. Chạy lại script với đường dẫn cài phù hợp để cập nhật mục này nếu di chuyển runtime.
+
+Có thể chạy lại cùng đường dẫn khi lần cài phụ thuộc bị ngắt. Nếu đường dẫn chứa checkout khác hoặc có sửa đổi trong file Git đang theo dõi, dùng một thư mục cài mới. Để xem lỗi khởi động trong terminal, chạy từ thư mục runtime đã chọn:
+
+```bash
+.venv/bin/python -m desktop_qt_ui.main
+```
 
 Máy có NVIDIA và driver tương thích có thể chọn `cuda13.0` hoặc `cuda12.6` thay cho `cpu`. Chạy từ repo **MangaT**. Chọn backend CPU nếu không chắc driver hỗ trợ phiên bản nào.
 
 ```bash
-bash scripts/install_linux.sh cuda13.0
+mangat_runtime="${XDG_DATA_HOME:-$HOME/.local/share}/mangat-runtime"
+bash scripts/install_linux.sh "$mangat_runtime" cuda13.0
 ```
 
 Một số model phát hiện chữ, OCR và xóa chữ được tải riêng khi chọn hoặc chạy chức năng cần chúng. Lần dịch đầu tiên có thể cần thêm thời gian và kết nối tới nguồn model. Cài thư viện Python và mở app vẫn thực hiện được trước khi có khóa API hay dữ liệu embedding.
 
-Trong các bản có trình kiểm tra phát hành MangaT, mục **Giới thiệu → Cập nhật phần mềm** kiểm tra bản phát hành ổn định mới nhất của repo MangaT trên GitHub. Thông báo chỉ xuất hiện khi bản phát hành có số phiên bản cao hơn bản đang chạy. Khi có bản mới, dùng **Mở trang phát hành** để xem hướng dẫn cài đặt. [Trang phát hành MangaT](https://github.com/TaiThanDen/MangaT/releases)
+Trong các bản có trình kiểm tra phát hành MangaT, mục **Giới thiệu → Cập nhật phần mềm** kiểm tra bản phát hành ổn định mới nhất. Thông báo chỉ xuất hiện khi bản phát hành có số phiên bản cao hơn bản đang chạy. Với bản cài từ mã nguồn, dùng **Mở trang phát hành** để xem hướng dẫn cài đặt. [Trang phát hành MangaT](https://github.com/TaiThanDen/MangaT/releases)
 
 ## 3. Kết nối extension Google Chrome
 
@@ -71,11 +94,13 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 
 ## 5. Thư viện SQLite và kho embedding
 
-Từ v3.0.8, khi MangaT tạo cấu hình người dùng mới, bước **Thêm ngữ cảnh bản dịch** xuất hiện sau phần thiết lập API. Chọn **Cài embedding** để app tải, kiểm tra và cài tự động. Lượt cài mới cần tải khoảng 2,5 GB. Bạn có thể bỏ qua, theo dõi tiến độ, hủy hoặc thử lại. MangaT dùng lại kho tương thích hay kết nối embedding đã được cấu hình nếu tìm thấy. Kết nối trình dịch được thiết lập riêng.
+Trong bản có bước **Thêm ngữ cảnh bản dịch** khi mở lần đầu, chọn **Cài embedding** để tải kho tương thích và cài Qwen cục bộ khi cần. Kho và model tải khoảng 2,5 GB nếu cài cả hai. MangaT kiểm tra SHA-256 của gói kho và trọng số, lưu chúng trong thư mục dữ liệu embedding của người dùng, rồi tự nhận khi dịch trong Reader. Nếu đã có kho tương thích hoặc kết nối embedding được cấu hình, app dùng lại phần đó. Có thể bỏ qua và cấu hình thủ công theo hướng dẫn dưới đây.
 
-Nếu bạn đã dùng app hoặc muốn đặt tệp ở vị trí riêng, làm theo hướng dẫn cài thủ công bên dưới.
 
-Tải gói SQLite Qwen 512 chiều tùy chọn, đối chiếu SHA-256 rồi giải nén tệp `canonical_rag_v2_vec.sqlite3` vào thư mục bạn chọn. Kho nghiên cứu có vector và lời thoại OCR, được app mở ở chế độ chỉ đọc. Gói ZIP được phát hành riêng với bộ cài. [Tải kho Qwen](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.zip) · [SHA-256](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.sha256).
+| Dữ liệu | Cách dùng |
+| --- | --- |
+| **Thư viện app** | MangaT tự tạo `library.sqlite3` trong `${XDG_DATA_HOME:-$HOME/.local/share}/mangat` khi khởi động. Thư mục này lưu cùng assets, tiến độ đọc, ngữ cảnh và bản dịch đã lưu. |
+| **Kho embedding nghiên cứu** | File `canonical_rag_v2_vec.sqlite3` nằm trên ổ MANGAT của dự án. App có thể đọc file tương thích để lấy ví dụ xưng hô và sắc thái tiếng Việt trong phạm vi thử nghiệm. |
 
 Thoát MangaT rồi đặt `MANGAT_RAG_DB` thành đường dẫn tuyệt đối đến tệp SQLite vừa giải nén trước khi mở app.
 
@@ -92,16 +117,7 @@ $env:MANGAT_RAG_DB = 'C:\path\to\canonical_rag_v2_vec.sqlite3'
 & "$env:LOCALAPPDATA\Programs\MangaT\MangaT.exe"
 ```
 
-Trong **Kết nối API → Embedding**, cấu hình nhà cung cấp tương thích Qwen3-Embedding-0.6B, bấm **Kiểm tra kết nối embedding** rồi **Lưu**. Xem các lựa chọn bên dưới.
-
-Repo có sẵn [dữ liệu tiếng Việt và công cụ tạo kho SQLite mẫu](../runtime/embedding/README.md). Chọn nhà cung cấp Qwen bên dưới rồi tạo kho tại máy. Kho mẫu gồm 12 câu thoại gốc để thử truy xuất theo giọng thoại.
-
-| Dữ liệu | Cách dùng |
-| --- | --- |
-| **Thư viện app** | MangaT tự tạo `library.sqlite3` trong `${XDG_DATA_HOME:-$HOME/.local/share}/mangat` khi khởi động. Thư mục này lưu cùng assets, tiến độ đọc, ngữ cảnh và bản dịch đã lưu. |
-| **Kho embedding tùy chọn** | Dùng gói Qwen tải xuống hoặc tệp SQLite tương thích do bạn tạo. App mở kho này ở chế độ chỉ đọc. |
-
-Sau khi tạo kho, đặt `MANGAT_RAG_DB` thành đường dẫn tệp SQLite rồi khởi động app từ thư mục runtime. Nếu thiếu kho embedding, bạn vẫn có thể nhập chương, đọc và dịch bằng trình dịch đã cấu hình. [Hướng dẫn lưu trữ](data/STORAGE.md#optional-sqlite-embedding-index)
+Kho embedding được mở ở chế độ chỉ đọc. Chọn file kho nghiên cứu bằng `MANGAT_RAG_DB`. `library.sqlite3` là thư viện riêng của mỗi người dùng. Kho nghiên cứu trên ổ MANGAT chứa OCR từ nguồn bên thứ ba và có bản tải riêng trên [GitHub Release v3.0.7](https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.7). Nếu chưa có kho tương thích, bạn vẫn có thể nhập, đọc và dùng trình dịch đã cấu hình. [Phạm vi truy xuất](data/STORAGE.md#observed-research-vector-store) · [Phạm vi dữ liệu được đưa lên repo](data/STORAGE.md#public-repository-boundary)
 
 ### Kết nối Qwen qua Cloudflare Workers AI
 

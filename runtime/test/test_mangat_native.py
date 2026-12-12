@@ -227,6 +227,22 @@ ID3 = "55555555-5555-5555-5555-555555555555"
 
 
 class BrowserCaptureTests(NativeCase):
+    def test_only_recognized_reader_page_queries_are_retained(self):
+        from mangat_browser_capture import rendered_source
+
+        self.assertEqual(rendered_source({"source": "https://www.gunnerkrigg.com/?p=17"}),
+                         "https://www.gunnerkrigg.com/?p=17")
+        self.assertEqual(rendered_source({"source": "https://rice-boy.com/rb/index.php?c=001"}),
+                         "https://rice-boy.com/rb/index.php?c=001")
+        for source in ("https://other.example/?p=17",
+                       "https://rice-boy.com/rb/index.php?c=001&token=secret",
+                       "https://rice-boy.com/rb/index.php?c=1",
+                       "https://rice-boy.com/rb/?c=001",
+                       "https://www.gunnerkrigg.com/?p=17&token=secret",
+                       "https://www.gunnerkrigg.com/archives/?p=17"):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                rendered_source({"source": source})
+
     def capture_frames(self, url=None):
         from PIL import Image
 

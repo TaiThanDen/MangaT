@@ -1,4 +1,4 @@
-importScripts('locale.js', 'common.js', 'mangadex_tab.js', 'mangaplus_tab.js', 'reader_tab.js', 'web_batch.js');
+importScripts('locale.js', 'common.js', 'mangadex_tab.js', 'mangaplus_tab.js', 'reader_tab.js', 'reader_guide.js', 'web_batch.js');
 
 const mangaDex = 'https://mangadex.org/*';
 const languageAlarm = 'mangat-ui-language';

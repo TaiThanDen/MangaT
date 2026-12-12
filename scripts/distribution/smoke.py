@@ -20,9 +20,11 @@ from PyQt6.QtWidgets import QApplication
 original_exec = QApplication.exec
 
 def verify_window():
+    from services.update_service import installed_update_command
+
     app = QApplication.instance()
     windows = [widget for widget in app.topLevelWidgets() if widget.isVisible() and hasattr(widget, "main_view")]
-    ok = app.applicationDisplayName() == "MangaT" and not app.windowIcon().isNull() and any(
+    ok = installed_update_command() and app.applicationDisplayName() == "MangaT" and not app.windowIcon().isNull() and any(
         widget.windowTitle().startswith("MangaT v")
         and widget.main_view.about_app_name.text() == "MangaT"
         and widget.main_view.about_app_description.text().startswith("MangaT ")

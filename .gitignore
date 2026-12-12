@@ -68,10 +68,6 @@ __pycache__/
 /out/
 *.egg-info/
 
-# Locally installed runtime fonts
-/runtime/fonts/*
-!/runtime/fonts/README.md
-
 # Local research, data collection, and internal reports
 /.mangat-local/
 /docs/work/areas/

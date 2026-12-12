@@ -11,6 +11,26 @@ const MTReader = (() => {
 
   const numberedRoutePattern = String.raw`^(/[^/]+(?:/[^/]+)*?)/(?:([0-9]+)-)?(?:chapter|chap|chuong|episode)-([0-9]+(?:[.,-][0-9]+)?[a-z]?)/?$`;
 
+  const archives = {
+    'https://www.meekcomic.com': ['comicpress', '/archives/', 'The Meek', '#comic img', '/comics/', '^/comic/[^/?]+/$'],
+    'https://www.marecomic.com': ['comicpress', '/archive/', 'Mare Internum', '#comic img', '/comics/', '^/comic/[^/?]+/$'],
+    'https://rice-boy.com': ['rice', '/rb/', 'Rice Boy', 'img[alt^="Page "][src]', '/rb/', '^/rb/index[.]php[?]c=[0-9]{3}$'],
+    'https://twokinds.keenspot.com': ['twokinds', '/archive/', 'Twokinds', 'article.comic img[alt="Comic Page"]',
+      '/comics/', '^/comic/[^/?]+/$', 'https://cdn.twokinds.keenspot.com'],
+    'https://www.twindragonscomic.com': ['twindragons', '/archive/', 'Twin Dragons', '#comic img',
+      '/wp-content/uploads/', '^/chapter/[^/?]+/$'],
+    'https://www.namesakecomic.com': ['namesake', '/comic/archive', 'Namesake', 'img#cc-comic', '/comics/', '^/comic/[^/?]+$'],
+    'https://paperheroes.nekoweb.org': ['paper', '/archive/', 'WebComic', 'main img[src^="/img/comics/"]', '/img/comics/', '^/comic/[0-9]+/$']
+  };
+
+  function archiveFor(address) {
+    const settings = archives[address.origin];
+    if (!settings) return null;
+    const [kind, path, title, image, assetPath, pagePath, assetOrigin = address.origin] = settings;
+    if (address.pathname + address.search !== path && !new RegExp(pagePath).test(address.pathname + address.search)) return null;
+    return {kind, path, title, image, assetPath, pagePath, assetOrigin};
+  }
+
   function describe(url, title, {mangadexChapter = false} = {}) {
     try {
       const address = new URL(url);
@@ -21,28 +41,144 @@ const MTReader = (() => {
       const mangaPlusPath = address.origin === 'https://mangaplus.shueisha.co.jp' &&
         address.pathname.match(/^\/(titles|viewer)\/[1-9]\d{0,11}\/?$/)?.[1];
       const mangaPlus = mangaPlusPath ? (mangaPlusPath === 'titles' ? 'title' : 'chapter') : '';
-      const route = numberedRoute(address.pathname);
+      const globalComix = address.origin === 'https://globalcomix.com';
+      const release = globalComix && address.pathname.match(/^\/c\/([a-z0-9-]+)\/r\/([a-f0-9-]{36})\/?$/i);
+      const viewer = globalComix && address.pathname.match(/^\/read\/([a-f0-9-]{36})\/([1-9]\d*)(?:\/)?$/i);
+      const gunner = address.origin === 'https://www.gunnerkrigg.com';
+      const gunnerPage = gunner && address.pathname === '/' && /^\?p=[1-9]\d{0,5}$/.test(address.search) ?
+        Number(address.search.slice(3)) : 0;
+      const archive = archiveFor(address);
+      const route = archive ? null : numberedRoute(address.pathname);
       const seriesSource = route ? new URL(route.series, address.origin).href : '';
       return {
-        url: address.href, source: address.origin + address.pathname,
+        url: address.href, source: address.origin + address.pathname + (gunnerPage || archive?.kind === 'rice' ? address.search : ''),
         name: cuu ? 'Cứu Truyện' : mangaPlus ? 'MANGA Plus' : address.hostname,
         title: typeof title === 'string' ? title.trim().slice(0, 400) : '',
-        cuu, cuuManga, mangaPlus, mangadexChapter, route, seriesSource
+        cuu, cuuManga, archive, globalComix, release: release?.[2], viewer: viewer?.[1], gunner, gunnerPage, mangaPlus, mangadexChapter, route, seriesSource
       };
     } catch { return null; }
+  }
+
+  // This function runs in Chrome's isolated world. Node references and URLs stay in the tab.
+  function readerEvidence(url, roles, token, selection) {
+    if (location.href !== url) return null;
+    if (selection) {
+      const evidence = globalThis.mangaTEvidence;
+      if (evidence?.token !== token) return null;
+      const get = (id, kind) => {
+        const row = Number.isInteger(id) && evidence.rows[id];
+        return row?.kind === kind && row.node.isConnected ? row : null;
+      };
+      const result = {};
+      const title = get(selection.title, 'title');
+      const cover = get(selection.cover, 'image');
+      const reader = get(selection.reader, 'reader');
+      const catalog = get(selection.catalog, 'link');
+      if (title) result.title = title.value;
+      if (cover) result.cover = cover.value;
+      if (catalog) result.catalogUrl = catalog.value;
+      if (reader) {
+        globalThis.mangaTReaderRoot = {url, token, node: reader.node};
+        result.readerToken = token;
+        result.chapterPage = true;
+      }
+      const chapters = (Array.isArray(selection.chapters) ? selection.chapters : [])
+        .map(id => get(id, 'link')).filter(Boolean)
+        .map(row => ({url: row.value, text: row.text, number: row.text.match(/(?:chapter|chap|ch\.|chương|episode|installment|part|第)\s*#?\s*(\d+(?:[.,]\d+)?)/i)?.[1] ||
+          row.text.match(/^#?(\d+(?:[.,]\d+)?)$/)?.[1] || ''}));
+      if (chapters.length) result.chapters = chapters;
+      return result;
+    }
+    const rows = [];
+    const clean = value => String(value || '').replace(/(?:https?:\/\/|www\.)\S+|\S+@\S+|[A-Za-z0-9_-]{32,}/gi, '')
+      .replace(/\s+/g, ' ').trim().slice(0, 100);
+    const address = value => {
+      try {
+        const parsed = value && new URL(value, document.baseURI);
+        if (['http:', 'https:'].includes(parsed?.protocol) && !parsed.username && !parsed.password) return parsed;
+      } catch { /* Invalid page attribute. */ }
+      return null;
+    };
+    const add = (kind, node, label, value, text) => {
+      if (rows.length < 300) rows.push({id: rows.length, kind, node, label: clean(label), value, text});
+    };
+    { // Headings also give the model work context for cover and chapter selection.
+      for (const node of [...document.querySelectorAll('h1,h2,[itemprop="name"],title')].slice(0, 18)) {
+        const name = clean(node.textContent);
+        if (name) add('title', node, node.tagName + ' ' + name, name);
+      }
+    }
+    const images = [...document.querySelectorAll('img,canvas')].filter(node =>
+      !node.closest('header,nav,footer,aside,[hidden]')).slice(0, 450);
+    if (roles.includes('reader')) {
+      const groups = new Map();
+      for (const image of images) {
+        let node = image.parentElement;
+        for (let depth = 0; node && node !== document.body && depth < 6; depth++, node = node.parentElement) {
+          groups.set(node, (groups.get(node) || 0) + 1);
+        }
+      }
+      for (const [node, count] of [...groups].sort((a, b) => b[1] - a[1]).slice(0, 32)) {
+        const image = node.querySelector('img,canvas');
+        add('reader', node, count + ' images in ' + node.tagName + ' ' + clean(node.className) +
+          ' first ' + clean(image?.alt) + ' ' + (image?.clientWidth || 0) + 'x' + (image?.clientHeight || 0));
+      }
+    }
+    if (roles.includes('cover')) {
+      for (const node of images.slice(0, 40)) {
+        const src = address(node.dataset.src || node.dataset.original || node.currentSrc || node.getAttribute('src'));
+        if (src) add('image', node, [node.alt, node.parentElement?.className,
+          node.naturalWidth + 'x' + node.naturalHeight].map(clean).join(' '), src.href);
+      }
+    }
+    if (roles.includes('chapters') || roles.includes('catalog')) {
+      const seen = new Set();
+      for (const node of document.querySelectorAll('a[href]')) {
+        const link = address(node.href);
+        const text = clean(node.textContent || node.title || node.getAttribute('aria-label'));
+        if (link?.origin !== location.origin || link.href === url || seen.has(link.href) || !text) continue;
+        seen.add(link.href);
+        add('link', node, text + ' ' + clean(node.parentElement?.className), link.href, text);
+        if (rows.length >= 300) break;
+      }
+    }
+    const key = crypto.randomUUID();
+    globalThis.mangaTEvidence = {token: key, rows};
+    // Keep a single native message within its 64 KiB frame even for multibyte text.
+    const candidates = rows.map(({id, kind, label}) => ({id, kind, label}));
+    while (new TextEncoder().encode(JSON.stringify(candidates)).length > 63000) candidates.pop();
+    return {token: key, candidates};
+  }
+
+  async function assist(tabId, target, roles) {
+    if (!roles.length || target.mangaPlus || target.mangadexChapter) return {};
+    const run = async (token, selection) => (await chrome.scripting.executeScript({
+      target: {tabId}, func: readerEvidence, args: [target.url, roles, token, selection]
+    }))[0]?.result;
+    const evidence = await run(null, null);
+    if (!evidence?.candidates.length) return {};
+    const reply = await MT.sendNative({kind: 'reader-ai', roles, candidates: evidence.candidates});
+    return await run(evidence.token, reply.selection || {}) || {};
   }
 
   // Every call is confined to the requested reader tab. For a rendered canvas,
   // Chrome's normal origin checks still apply when it exports a PNG.
   async function readPage(target, requested, action, labels, routePattern) {
-    if (location.href !== target.url) return null;
+    const onChapter = () => location.href === target.url || !!target.viewer &&
+      location.origin === 'https://globalcomix.com' &&
+      location.pathname.split('/')[2] === target.viewer && /^\/read\/[^/]+\/\d+\/?$/.test(location.pathname);
+    if (!onChapter()) return null;
     const MAX_BYTES = 24 * 1024 * 1024;
     const tidy = value => (value || '').replace(/\s+/g, ' ').trim().slice(0, 400);
     const read = node => tidy(node?.textContent);
     const visible = node => node.getClientRects().length && getComputedStyle(node).visibility === 'visible';
     const og = key => document.querySelector('meta[property="og:' + key + '"]')?.content || '';
     const webReader = !target.cuu && !target.mangadexChapter;
-    const reader = document.querySelector('#chapter-content, #reading-detail, .chapter-content, .reader-pages, [data-reader-pages], main[class*="long-strip" i]') ||
+    const selected = globalThis.mangaTReaderRoot;
+    const assisted = target.readerToken && selected?.token === target.readerToken &&
+      selected.url === target.url && selected.node.isConnected && selected.node;
+    if (target.readerToken && !assisted) return null;
+    const reader = assisted || (target.archive && document.querySelector(target.archive.image)?.parentElement) || document.querySelector('#chapter-content, #reading-detail, .chapter-content, .reader-pages, [data-reader-pages], main[class*="long-strip" i]') ||
       (webReader ? document.querySelector('.reading-content, #readerarea') : null);
     const chapterLabel = /(?:\b(?:chapter|chap|ch\.|chương|episode|ep\.)|第|ตอนที่)\s*#?\s*(\d+(?:[.,]\d+)?[a-z]?)/i;
     const chapterPath = /(?:^|[\/_-])(?:chapters?|chap|ch|chuong|episodes?|ep)(?:[\/_-]|$)/i;
@@ -78,8 +214,11 @@ const MTReader = (() => {
     const title = read(book) || (heading && !chapterLabel.test(read(heading)) ? read(heading) : '') ||
       docName.split(/\s+[|·–—-]\s+/).find(part => !chapterLabel.test(part) &&
         !/^(?:cứu truyện|cuutruyen|\d+)$/i.test(part)) || docName;
-    const chapterPage = target.cuu && cuuPath ? !!cuuPath[2] : !!(chapterPath.test(routePath(current)) || chapter || reader);
-    const seriesPage = !chapterPage && (links.some(({url}) => url.pathname.match(numberedPath)?.[1] === urlPath(current)) ||
+    const globalSeries = target.globalComix && /^\/c\/[^/]+\/?$/.test(current.pathname);
+    const chapterPage = globalSeries ? false : target.viewer || target.archive && current.pathname !== target.archive.path ? true : target.cuu && cuuPath ? !!cuuPath[2] : !!(chapterPath.test(routePath(current)) || chapter || reader);
+    const pepperSeries = location.hostname === 'www.peppercarrot.com' &&
+      /^\/[a-z-]+\/webcomics\/[a-z0-9_-]+\.html$/i.test(current.pathname);
+    const seriesPage = pepperSeries || globalSeries || target.gunner && location.pathname === '/archives/' || !chapterPage && (links.some(({url}) => url.pathname.match(numberedPath)?.[1] === urlPath(current)) ||
       /^(?:book|comicseries)$/i.test(og('type')) || !!document.querySelector('[data-chapter-list]'));
     const chapterList = (entries, includeCurrent, limit, seriesPath = target.route?.series) => {
       const listed = new Map();
@@ -92,10 +231,13 @@ const MTReader = (() => {
         const key = urlKey(url);
         if (!includeCurrent && key === urlKey(current)) continue;
         const label = tidy(read(link) || link.getAttribute('aria-label') || link.getAttribute('title'));
+        const globalRelease = globalSeries && path.startsWith(urlPath(current) + '/r/') &&
+          /^\/c\/[^/]+\/r\/[a-f0-9-]{36}$/i.test(path);
         const number = route?.[3].replace(/[,-]/, '.').toLowerCase() || label.match(chapterLabel)?.[1] ||
+          (globalRelease && label.match(/(?:^#|Chapter\s+)(\d+)/i)?.[1]) ||
           path.match(/(?:^|[\/_-])(?:chapters?|chap|ch|chuong|episodes?|ep)[\/_-](\d+(?:[.,]\d+)?)(?=\D|$)/i)?.[1];
         const availability = [label, link.getAttribute('aria-label'), link.title].join(' ');
-        if ((!chapterPath.test(path) && !number) || /\b(?:coming soon|soon|upcoming)\b/i.test(availability)) continue;
+        if ((!chapterPath.test(path) && !number && !globalRelease) || /\b(?:coming soon|soon|upcoming)\b/i.test(availability)) continue;
         const text = label.replace(/(?:^|\s)(?:chevron|arrow)\s+(?:left|right)(?:\s+icon)?(?=\s|$)/gi, ' ').trim();
         const previous = /\bprev\b/i.test(link.rel) || /^(?:←\s*)?(?:prev(?:ious)?(?: chapter)?|chương trước|(?:chevron|arrow) left(?: icon)?)$/i.test(label);
         const next = /\bnext\b/i.test(link.rel) || /^(?:next(?: chapter)?|chương sau|(?:chevron|arrow) right(?: icon)?)(?:\s*→)?$/i.test(label);
@@ -119,9 +261,9 @@ const MTReader = (() => {
     const breadcrumb = chapterPage && links.findLast(({link, url}) =>
       !!link.closest('[itemtype$="/BreadcrumbList"], [aria-label*="breadcrumb" i]') &&
       !!urlPath(url) && !chapterPath.test(routePath(url)) && urlKey(url) !== urlKey(current));
-    const catalogUrl = bookPath && cuuPath[2] ? location.origin + bookPath :
+    const catalogUrl = (target.archive && new URL(target.archive.path, location.origin).href) || (bookPath && cuuPath[2] ? location.origin + bookPath :
       (up?.origin === current.origin && urlKey(up) !== urlKey(current) ? up.href : '') ||
-      catalog?.url?.href || target.seriesSource || breadcrumb?.url?.href || '';
+      catalog?.url?.href || target.seriesSource || breadcrumb?.url?.href || '');
     if (action === 'visible-catalog') {
       if (!target.catalogKnown && !seriesPage) return null;
       const seriesPath = target.catalogSeriesPath || urlPath(current);
@@ -160,7 +302,7 @@ const MTReader = (() => {
     }
     const candidateRoot = reader && (!target.mangadexChapter || reader.querySelector('img, canvas')) ? reader :
       (target.cuu || target.mangadexChapter ? document : document.querySelector('main, article') || document);
-    const pageLabel = webReader ? /(?:^|\|\s*)(?:page|trang|image)\s*#?\s*(\d+)(?:\s*(?:of|\/)\s*\d+)?$/i :
+    const pageLabel = target.viewer ? /^Image for page (\d+)$/i : webReader ? /(?:^|[,|]\s*)(?:page|trang|image)\s*#?\s*(\d+)(?:\s*(?:of|\/)\s*\d+)?$/i :
       /^(?:page|trang)\s*#?\s*(\d+)(?:\s*(?:of|\/)\s*\d+)?$/i;
     const pageNumber = node => {
       const label = node.getAttribute('alt') || node.getAttribute('aria-label') || '';
@@ -180,8 +322,21 @@ const MTReader = (() => {
         .map(src => webURL(src, document.baseURI))
         .find(url => url && !/(?:^|\/)(?:placeholder|spacer|blank|transparent|loading|spinner|pixel)(?:[._-]|$)/i.test(url.pathname))?.href || '';
     };
+    const globalComplete = target.viewer && !!document.querySelector('[data-testid="endOfIssueInterstitial"]');
+    const isPepperPage = webReader && location.hostname === 'www.peppercarrot.com' &&
+      !!candidateRoot.querySelector('.webcomic-page img[alt*=", Page "]');
     const numberedReader = reader?.matches('main[class*="long-strip" i]') && reader.querySelector('[data-page]');
     const pageNodes = () => [...candidateRoot.querySelectorAll('img, canvas')].filter(node => {
+      if (target.viewer) {
+        const number = pageNumber(node);
+        const asset = webURL(imageURL(node));
+        if (!number || asset?.origin !== 'https://reader-cdn.globalcomix.com' ||
+            !asset.pathname.startsWith('/r/' + target.viewer + '/p/' + number + '/') ||
+            !asset.pathname.endsWith('/desktop.webp')) return false;
+      }
+      if (isPepperPage) return node.matches('.webcomic-page img[alt="Header"], .webcomic-page img[alt*=", Page "]') &&
+        (node.naturalWidth > 0 || !!imageURL(node));
+      if (target.archive && !node.matches(target.archive.image)) return false;
       if (!visible(node) || node.closest('header, nav, footer, aside, [hidden], [aria-hidden="true"]')) return false;
       if (numberedReader && !pageNumber(node)) return false;
       if (node.tagName === 'CANVAS') return node.width >= 240 && node.height >= 240;
@@ -222,16 +377,26 @@ const MTReader = (() => {
         return [{index, key, number, ...(url && {url})}];
       });
     };
+    const pepperNumbers = isPepperPage ? [...candidateRoot.querySelectorAll('.webcomic-page img[alt*=", Page "]')]
+      .map(pageNumber).filter(Boolean) : [];
+    const pepperHeader = isPepperPage && !!candidateRoot.querySelector('.webcomic-page img[alt="Header"]');
+    const viewerNumbers = globalComplete ? pageNodes().map(pageNumber) : [];
+    let advertisedTotal = viewerNumbers.length ? Math.max(...viewerNumbers) : pepperNumbers.length ? Math.max(...pepperNumbers) + Number(pepperHeader) : 0;
     const expectedCount = () => {
       const total = reader?.dataset.totalPages || reader?.dataset.pageCount;
-      if (/^[1-9]\d{0,3}$/.test(total)) return Number(total);
+      if (/^[1-9]\d{0,3}$/.test(total)) {
+        advertisedTotal = Number(total);
+        return advertisedTotal;
+      }
+      if (pepperNumbers.length || viewerNumbers.length) return advertisedTotal;
       const scope = reader || candidateRoot;
       const slots = new Set([...scope.querySelectorAll('[data-page]')].map(node => node.dataset.page)
         .filter(value => /^[1-9]\d{0,2}$/.test(value)));
       return chapterNodes().reduce((count, node) => {
         const label = node.getAttribute('alt') || node.getAttribute('aria-label') || '';
         const advertised = label.match(/(?:page|trang|image)\s*#?\s*\d+\s*(?:of|\/)\s*([1-9]\d{0,3})\s*$/i)?.[1];
-        return Math.max(count, Number(advertised) || 0);
+        advertisedTotal = Math.max(advertisedTotal, Number(advertised) || 0);
+        return Math.max(count, advertisedTotal);
       }, slots.size);
     };
     let scanLimited = false;
@@ -245,10 +410,10 @@ const MTReader = (() => {
       let settled = 0;
       try {
         area.scrollTo({top: 0, behavior: 'instant'});
-        while (location.href === target.url && performance.now() < deadline && captured.size <= 100) {
+        while (onChapter() && performance.now() < deadline && captured.size <= 100) {
           const height = area.scrollHeight;
           const bottom = area.scrollTop + area.clientHeight >= height - 2;
-          await pause(bottom ? 500 : 160);
+          await pause(assisted ? (bottom ? 850 : 420) : (bottom ? 500 : 160));
           const before = captured.size;
           const nodes = chapterNodes();
           for (const page of describePages(nodes)) {
@@ -270,9 +435,9 @@ const MTReader = (() => {
         // Retain descriptors in Chrome's isolated extension world for images that unmount.
         globalThis.mangaTScan = {url: target.url, area, pages: walked};
       } finally {
-        if (location.href === target.url) area.scrollTo(original);
+        if (onChapter()) area.scrollTo(original);
       }
-      if (location.href !== target.url) return null;
+      if (!onChapter()) return null;
     }
     let candidates = chapterNodes();
     if (target.mangadexChapter) {
@@ -321,8 +486,9 @@ const MTReader = (() => {
           candidates = chapterNodes();
           const found = describePages(candidates).find(matches);
           node = found && candidates[found.index];
-        } while (!node && location.href === target.url && performance.now() < deadline);
+        } while (!node && onChapter() && performance.now() < deadline);
       }
+      const imagePosition = target.viewer && node && position(scrollArea());
       const readURL = async address => {
         try {
           const response = await fetch(address.href, {
@@ -352,12 +518,16 @@ const MTReader = (() => {
         }
       };
       const exportPage = async () => {
-        if (location.href !== target.url) return null;
+        if (!onChapter()) return null;
         if (!node && !cached?.url) return {error: 'Không tìm lại được ảnh đã quét trong tab.'};
         const url = detected?.url || cached?.url;
         const address = webURL(url || node?.currentSrc || node?.src);
         // Use the same source bytes whether or not a scanned image is still mounted.
-        const fromURL = url && address ? await readURL(address) : null;
+        if (imagePosition && (!node.complete || !node.naturalWidth)) {
+          node.scrollIntoView({block: 'center', behavior: 'instant'});
+          await Promise.race([node.decode().catch(() => {}), pause(5000)]);
+        }
+        const fromURL = !target.viewer && url && address ? await readURL(address) : null;
         let blob = fromURL?.blob;
         if (!blob && node && (!url ||
             node.complete && url === (node.currentSrc || node.src) &&
@@ -376,7 +546,7 @@ const MTReader = (() => {
           } catch { /* Browser origin rules may restrict canvas export. */ }
         }
         if (!blob) {
-          const result = fromURL || (address && await readURL(address));
+          const result = fromURL || (!target.viewer && address && await readURL(address));
           if (!result?.blob) return {error: result?.error || 'Trang đọc không cho xuất ảnh đã hiển thị.'};
           blob = result.blob;
         }
@@ -387,45 +557,287 @@ const MTReader = (() => {
           file.onerror = reject;
           file.readAsDataURL(blob);
         });
-        return location.href === target.url ? {data} : null;
+        return onChapter() ? {data} : null;
       };
       try {
         return await exportPage();
       } finally {
-        if (original && location.href === target.url) area.scrollTo(original);
+        if (original && onChapter()) area.scrollTo(original);
+        if (imagePosition && onChapter()) scrollArea().scrollTo(imagePosition);
       }
     }
 
     const chapters = chapterList(links, false, webReader ? 3000 : 100);
     const numberedPages = pages.length > 0 && pages.every(page => page.number);
     const expectedTotal = walked ? expected : expectedCount();
-    const pageGaps = (numberedPages && !pages.every((page, index) => page.number === index + 1)) ||
-      expectedTotal > pages.length;
+    const pepperGap = pepperNumbers.length && (pages.filter(page => page.number).length !== advertisedTotal - Number(pepperHeader) ||
+      !pages.filter(page => page.number).every((page, index) => page.number === index + 1));
+    const pageGaps = pepperGap || (numberedPages && !pages.every((page, index) => page.number === index + 1)) ||
+      expectedTotal > pages.length || (advertisedTotal > 0 && pages.length !== advertisedTotal);
     const overLimit = pages.length > 100 || expectedTotal > 100;
     const declaredTotal = Number(reader?.dataset.totalPages || reader?.dataset.pageCount);
     const continuous = !!reader?.matches('main[class*="long-strip" i]') && pages.length > 3;
     const completeNumberedPages = numberedPages && !pageGaps &&
-      (declaredTotal === pages.length || continuous && expectedTotal === pages.length) &&
+      (declaredTotal === pages.length || (continuous || globalComplete) && expectedTotal === pages.length) &&
       pages.every(page => page.url);
-    return {title, chapter, observedChapter, chapterPage, seriesPage, cover: og('image'), chapters, catalogUrl, scanLimited, pageGaps, completeNumberedPages,
+    const weakTitle = !title || /^(?:archives?|comics?)$/i.test(title) || title === target.name || (!book && !heading && !og('title')) || chapterLabel.test(title);
+    const pageNavigation = !!document.querySelector(
+      'a.comic-nav-next[href], a[href][rel~="next"][aria-label*="page" i], a[href][title*="next page" i]') ||
+      [...candidateRoot.querySelectorAll('a[href] > img[alt]')].some(image => {
+        const number = image.alt.match(/^Page 0*(\d+)$/i)?.[1];
+        const next = number && webURL(image.parentElement.href);
+        if (!next || next.origin !== current.origin || next.pathname !== current.pathname) return false;
+        return [...current.searchParams].some(([key, value]) => /^\d+$/.test(value) &&
+          Number(value) === Number(number) && /^\d+$/.test(next.searchParams.get(key)) &&
+          Number(next.searchParams.get(key)) === Number(number) + 1);
+      });
+    return {title, weakTitle, expectedTotal, advertisedTotal, chapter, observedChapter, chapterPage, seriesPage, pageNavigation,
+      cover: (globalSeries && [...document.images].find(image => image.alt === 'Cover for ' + title)?.currentSrc) ||
+        og('image'), chapters, catalogUrl, scanLimited, pageGaps, completeNumberedPages,
       pages: overLimit ? [] : pages, overLimit};
   }
 
   async function inspect(tabId, target, image, action) {
+    if (target.archive && !image && ['visible-catalog', 'catalog'].includes(action)) {
+      return archiveChapter(tabId, target);
+    }
+    const catalog = target.archive && !action && !image ? await archiveChapter(tabId, target) : null;
+    if (catalog?.seriesPage) return catalog;
     if (target.mangaPlus) return MTMangaPlus.inspect(tabId, target, image ? 'image' : action, image);
     const [execution] = await chrome.scripting.executeScript({target: {tabId}, func: readPage,
       args: [target, image || null, action || null, {
         previous: MTLocale.t('Chương trước'), next: MTLocale.t('Chương sau'), chapter: MTLocale.t('Chương ')
       }, numberedRoutePattern]});
+    const snapshot = execution?.result;
+    return catalog && snapshot ? {...snapshot, title: catalog.title, cover: catalog.cover,
+      catalogUrl: catalog.catalogUrl, chapters: catalog.chapters, chapter: catalog.chapter} : snapshot;
+  }
+
+  async function readArchive(target, capture) {
+    if (location.href !== target.url) return null;
+    const {kind, path, image, assetOrigin, assetPath, pagePath, title} = target.archive;
+    const catalogURL = new URL(path, location.origin);
+    const resolve = (value, base) => {
+      if (!value) return null;
+      try {
+        const url = new URL(value, base);
+        return url.protocol === 'https:' && !url.username && !url.password && !url.hash ? url : null;
+      } catch { return null; }
+    };
+    const pageURL = (value, base = catalogURL) => {
+      const url = resolve(value, base);
+      return url?.origin === location.origin && new RegExp(pagePath).test(url.pathname + url.search) ? url.href : null;
+    };
+    const readDocument = async url => {
+      const response = await fetch(url, {credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(45000)});
+      if (!response.ok || !response.body || !/^text\/html\b/i.test(response.headers.get('content-type') || '')) return null;
+      const stream = response.body.getReader();
+      const decoder = new TextDecoder();
+      let html = '', size = 0;
+      try {
+        for (;;) {
+          const {done, value} = await stream.read();
+          if (done) break;
+          size += value.length;
+          if (size > 5_000_000) return null;
+          html += decoder.decode(value, {stream: true});
+        }
+        html += decoder.decode();
+      } finally {
+        await stream.cancel().catch(() => {});
+      }
+      // Keep external markup inert while reading links and image attributes.
+      return new DOMParser().parseFromString('<template>' + html + '</template>', 'text/html')
+        .querySelector('template')?.content;
+    };
+    const fetchDocument = async url => {
+      try {
+        return await readDocument(url);
+      } catch (error) {
+        if (!['TypeError', 'TimeoutError', 'NetworkError', 'AbortError'].includes(error.name) ||
+            location.href !== target.url) throw error;
+        return readDocument(url);
+      }
+    };
+    const current = new URL(location.href);
+    const onCatalog = current.pathname === path && !current.search;
+    const root = onCatalog ? document : await fetchDocument(catalogURL);
+    if (!root || location.href !== target.url) return null;
+
+    const clean = value => (value || '').trim().replace(/\s+/g, ' ').slice(0, 180);
+    const hrefs = (node, selector) => [...(node?.querySelectorAll(selector) || [])]
+      .map(link => pageURL(link.getAttribute('href')));
+    const chapter = (label, pages, number) => ({
+      text: clean(label), number: number ?? clean(label).match(/^Chapter (\d+(?:[.,]\d+)?)/i)?.[1] ?? '', pages
+    });
+    let groups;
+    if (kind === 'comicpress') {
+      groups = [...root.querySelectorAll('.comic-archive-chapter-wrap')].map(section =>
+        chapter(section.querySelector('.comic-archive-chapter-heading')?.textContent,
+          hrefs(section, '.comic-archive-list-wrap a[rel="bookmark"][href]')));
+    } else if (kind === 'rice') {
+      groups = [...root.querySelectorAll('#page > center > h1')].map((heading, index) =>
+        chapter(heading.textContent, hrefs(heading.parentElement.nextElementSibling, 'a[href]:not(:has(img))'), String(index + 1)));
+    } else if (kind === 'twokinds') {
+      groups = [...root.querySelectorAll('#archiveContent > section.chapter')].map(section => {
+        const heading = clean(section.querySelector('h2')?.textContent);
+        return chapter(heading, hrefs(section, '.chapter-links > a[href]'),
+          /^Prologue\b/i.test(heading) ? '0' : heading.match(/^Chapter (\d+), Part (\d+)/)?.slice(1).join('.'));
+      });
+    } else if (kind === 'twindragons') {
+      groups = [...root.querySelectorAll('li.cat-item > a[href]')].map(link =>
+        chapter(link.textContent, [pageURL(link.getAttribute('href'))]));
+    } else if (kind === 'namesake') {
+      const pages = [...root.querySelectorAll('select[name="comic"] option[value]')]
+        .map(option => pageURL(option.getAttribute('value'), location.origin + '/'));
+      const boundaries = [];
+      let inBook = false;
+      for (const section of root.querySelectorAll('.cc-storyline-contain')) {
+        const heading = section.querySelector('.cc-storyline-header');
+        if (section.style.marginLeft === '0px') {
+          inBook = /^Book\b/i.test(clean(heading?.textContent));
+          continue;
+        }
+        const link = heading?.querySelector('a[href]');
+        if (!inBook || !link) continue;
+        const index = pages.indexOf(pageURL(link.getAttribute('href')));
+        if (index >= 0) boundaries.push({index, text: link.textContent});
+      }
+      boundaries.sort((a, b) => a.index - b.index);
+      groups = boundaries.map(({index, text}, position) =>
+        chapter(text, pages.slice(index, boundaries[position + 1]?.index)));
+    } else {
+      groups = [...root.querySelectorAll('main h2')].filter(heading => /^Chapter \d+$/.test(clean(heading.textContent))).map(heading => {
+        const pages = [];
+        for (let row = heading.nextElementSibling; row?.matches('.chapter'); row = row.nextElementSibling) {
+          pages.push(...hrefs(row, 'h3 > a[href]'));
+        }
+        return chapter(heading.textContent, pages);
+      });
+    }
+
+    groups = groups.filter(group => group.text && group.pages.length && group.pages.every(Boolean) &&
+      new Set(group.pages).size === group.pages.length);
+    if (!groups.length) return null;
+    const currentPage = pageURL(current.href);
+    const chosen = groups.find(group => group.pages[0] === currentPage) || groups.find(group => group.pages.includes(currentPage));
+    const coverSrc = kind === 'rice' ? root.querySelector('#page img[src$="index.rb1.png"]')?.getAttribute('src') :
+      root.querySelector('meta[property="og:image"]')?.getAttribute('content');
+    const localCover = resolve(coverSrc?.replace(/^http:/, 'https:'), catalogURL);
+    const cover = localCover?.origin === location.origin && /\.(?:jpe?g|png|webp)$/i.test(localCover.pathname) ?
+      localCover.href : '';
+    if (!capture) {
+      return {title, cover, catalogUrl: catalogURL.href, archiveCatalog: true,
+        seriesPage: onCatalog, chapterPage: !onCatalog && !!chosen, chapter: chosen && (chosen.number || chosen.text), pages: [],
+        chapters: groups.map(group => ({url: group.pages[0], text: group.text, number: group.number,
+          count: kind === 'twindragons' ? undefined : group.pages.length, current: group === chosen}))};
+    }
+    // Only the first page in a published group may start a batch chapter.
+    if (!chosen || chosen.pages[0] !== currentPage) return null;
+    if (kind === 'twindragons') {
+      const listed = new Set();
+      let section = document;
+      for (let index = 1; ; index++) {
+        const rows = [...section.querySelectorAll('h2.post-title > a[href]')];
+        if (!rows.length) return null;
+        for (const row of rows) {
+          const url = resolve(row.getAttribute('href'), current);
+          if (url?.origin !== current.origin || !/^\/comic\/[^/?]+\/$/.test(url.pathname + url.search) ||
+              listed.has(url.href)) return null;
+          listed.add(url.href);
+        }
+        if (listed.size > 100) return {overLimit: true, pages: []};
+        const next = new URL('page/' + (index + 1) + '/', current).href;
+        if (![...section.querySelectorAll('a[href]')].some(link => resolve(link.getAttribute('href'), current)?.href === next)) break;
+        section = await fetchDocument(next);
+        if (!section) return null;
+      }
+      const chronological = [...root.querySelectorAll('.archive-title a[rel="bookmark"]')]
+        .map(link => resolve(link.getAttribute('href'), catalogURL)?.href).filter(url => listed.has(url));
+      if (chronological.length !== listed.size || new Set(chronological).size !== listed.size) return null;
+      chosen.pages = chronological;
+    }
+    if (chosen.pages.length > 100) return {overLimit: true, pages: []};
+    const pages = [];
+    for (let offset = 0; offset < chosen.pages.length; offset += 6) {
+      if (location.href !== target.url) return null;
+      const group = await Promise.all(chosen.pages.slice(offset, offset + 6).map(async url => {
+        const page = url === currentPage ? document : await fetchDocument(url);
+        const candidates = [...(page?.querySelectorAll(image) || [])];
+        if (!candidates.length || (kind !== 'paper' && candidates.length !== 1)) return null;
+        const assets = candidates.map(node => resolve(node.getAttribute('src'), url));
+        if (assets.some(asset => asset?.origin !== assetOrigin || !asset.pathname.startsWith(assetPath) ||
+            !/\.(?:jpe?g|png|webp|gif)$/i.test(asset.pathname))) return null;
+        return assets.map(asset => asset.href);
+      }));
+      if (group.some(assets => !assets)) return null;
+      for (const urls of group) {
+        if (pages.length + urls.length > 100) return {overLimit: true, pages: []};
+        for (const url of urls) pages.push({url, number: pages.length + 1});
+      }
+    }
+    return location.href === target.url ? {title, cover, chapter: chosen.number || chosen.text, catalogUrl: catalogURL.href,
+      pages, advertisedTotal: pages.length} : null;
+  }
+
+  async function archiveChapter(tabId, target, capture = false) {
+    const [execution] = await chrome.scripting.executeScript({target: {tabId}, func: readArchive, args: [target, capture]});
     return execution?.result;
   }
 
-  async function readCover(expected, titlePage) {
+  async function readGunnerChapter(expected, start) {
+    if (location.href !== expected || location.origin !== 'https://www.gunnerkrigg.com') return null;
+    const fetchDocument = async url => {
+      const response = await fetch(url, {credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(12000)});
+      if (!response.ok || !/^text\/html\b/i.test(response.headers.get('content-type') || '')) return null;
+      const html = await response.text();
+      if (html.length > 3_000_000) return null;
+      return new DOMParser().parseFromString('<template>' + html + '</template>', 'text/html')
+        .querySelector('template')?.content;
+    };
+    const catalog = await fetchDocument('/archives/');
+    const startURL = new URL('/?p=' + start, location.origin).href;
+    const chapter = [...(catalog?.querySelectorAll('.chapters a.chapter_button') || [])].find(link =>
+      new URL(link.getAttribute('href'), location.origin + '/archives/').href === startURL);
+    const select = chapter?.nextElementSibling;
+    if (!select?.matches('select[name="page"]')) return null;
+    const numbers = [...select.options].map(option => Number(option.value));
+    if (numbers[0] !== start || !numbers.every((number, index) =>
+      Number.isSafeInteger(number) && number > (numbers[index - 1] || 0))) return null;
+    if (numbers.length > 100) return {overLimit: true, pages: []};
+    const pages = [];
+    for (let offset = 0; offset < numbers.length; offset += 4) {
+      if (location.href !== expected) return null;
+      const group = await Promise.all(numbers.slice(offset, offset + 4).map(async (number, index) => {
+        const page = await fetchDocument('/?p=' + number);
+        const image = page?.querySelector('img[alt="Page ' + number + '"]');
+        const src = image?.getAttribute('src');
+        if (!src) return null;
+        const asset = new URL(src, location.origin);
+        if (asset.origin !== location.origin || !asset.pathname.startsWith('/comics/') ||
+            asset.username || asset.password) return null;
+        return {url: asset.href, number: offset + index + 1};
+      }));
+      if (group.some(page => !page)) return null;
+      pages.push(...group);
+    }
+    return location.href === expected ? {pages, advertisedTotal: pages.length} : null;
+  }
+
+  async function gunnerChapter(tabId, target) {
+    const [execution] = await chrome.scripting.executeScript({target: {tabId}, func: readGunnerChapter,
+      args: [target.url, target.gunnerPage]});
+    return execution?.result;
+  }
+
+  async function readCover(expected, titlePage, selected) {
     if (location.href !== expected) return null;
     const title = titlePage && document.querySelector('main h1, h1')?.textContent?.trim().toLowerCase();
     const matchingTitle = title ? [...document.querySelectorAll('img[alt]')]
       .filter(image => image.alt.trim().toLowerCase() === title) : [];
-    const images = [...new Set([...document.querySelectorAll(
+    const globalCover = location.origin === 'https://globalcomix.com' && titlePage &&
+      [...document.images].find(image => image.alt === 'Cover for ' + document.querySelector('h1')?.textContent?.trim());
+    const images = [...new Set([...(globalCover ? [globalCover] : []), ...document.querySelectorAll(
       'img[itemprop="image"], img[class*="cover" i], [class*="cover" i] img, [class*="poster" i] img'
     ), ...matchingTitle])].slice(0, 12);
     const metadata = [...document.querySelectorAll(
@@ -433,7 +845,8 @@ const MTReader = (() => {
     )].map(node => node.content || node.href);
     const imageSources = images.flatMap(image => [image.dataset.src, image.dataset.original,
       image.dataset.lazySrc, image.currentSrc, image.getAttribute('src')]);
-    const possible = titlePage ? [...metadata, ...imageSources] : [...imageSources, ...metadata];
+    const coverURL = globalCover && (globalCover.currentSrc || globalCover.src);
+    const possible = selected ? [selected] : coverURL ? [coverURL] : titlePage ? [...metadata, ...imageSources] : [...imageSources, ...metadata];
     const urls = [...new Set(possible.flatMap(value => {
       if (!value) return [];
       try {
@@ -446,8 +859,10 @@ const MTReader = (() => {
 
     async function coverBitmap(url) {
       const limit = 2 * 1024 * 1024;
-      const response = await fetch(url, {credentials: 'same-origin', redirect: 'error',
+      const localCover = url === coverURL && new URL(url).origin === location.origin;
+      const response = await fetch(url, {credentials: 'same-origin', redirect: localCover ? 'follow' : 'error',
         signal: AbortSignal.timeout(2500)});
+      if (localCover && !['https://globalcomix.com', 'https://img.globalcomix.com'].includes(new URL(response.url).origin)) return null;
       if (!response.ok || !response.body || Number(response.headers.get('content-length')) > limit) return null;
       const reader = response.body.getReader();
       const chunks = [];
@@ -496,8 +911,8 @@ const MTReader = (() => {
     return location.href === expected ? {urls} : null;
   }
 
-  async function inspectCover(tabId, url, titlePage) {
-    const [execution] = await chrome.scripting.executeScript({target: {tabId}, func: readCover, args: [url, titlePage]});
+  async function inspectCover(tabId, url, titlePage, selected = null) {
+    const [execution] = await chrome.scripting.executeScript({target: {tabId}, func: readCover, args: [url, titlePage, selected]});
     return execution?.result;
   }
 
@@ -520,6 +935,10 @@ const MTReader = (() => {
       const result = await MTMangaPlus.inspect(tabId, target, 'catalog');
       if (result?.chapters.length) return result.chapters;
       throw new Error(MTLocale.t('Không đọc được menu chương của MANGA Plus.'));
+    }
+    if (target.globalComix && target.seriesPage) {
+      const result = await inspect(tabId, target, null, 'visible-catalog');
+      if (result?.chapters.length) return result.chapters;
     }
     if (!target.cuuManga) {
       const result = await inspect(tabId, target, null, 'catalog');
@@ -569,6 +988,7 @@ const MTReader = (() => {
         number: target.route?.number || row.number,
         text: inNumberedSeries ? MTLocale.t('Chương ') + target.route.number : row.text});
     }
+    if (snapshot.archive || chapters.some(row => row.guidePages)) return [...entries.values()];
     if (includeCurrent && snapshot.chapterPage && snapshot.chapter) {
       const address = new URL(snapshot.url);
       if (!address.hash.startsWith('#/')) address.hash = '';
@@ -593,5 +1013,16 @@ const MTReader = (() => {
     return protocol + '//' + hostname + '/*';
   };
 
-  return {describe, inspect, inspectCover, loadCatalog, chapterRange, hostPattern};
+  function batchOrigins(url) {
+    const origins = [hostPattern(url)];
+    const origin = new URL(url).origin;
+    const assetOrigin = archives[origin]?.[6];
+    if (assetOrigin) origins.push(hostPattern(assetOrigin));
+    if (origin === 'https://globalcomix.com') {
+      origins.push('https://reader-cdn.globalcomix.com/*', 'https://img.globalcomix.com/*');
+    }
+    return origins;
+  }
+
+  return {describe, assist, inspect, gunnerChapter, archiveChapter, inspectCover, loadCatalog, chapterRange, hostPattern, batchOrigins};
 })();

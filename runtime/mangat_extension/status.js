@@ -239,7 +239,46 @@ function showPageNotice(text) {
 
 async function showWebReader(target) {
   const data = await MTReader.inspect(state.tabId, target).catch(() => null);
+  const recognized = data?.chapterPage || data?.seriesPage || data?.chapters?.length;
+  const recover = async () => {
+    const roles = [];
+    if (!data?.title || data.weakTitle) roles.push('title');
+    let cover;
+    if (!data?.cover) {
+      const local = await MTReader.inspectCover(state.tabId, target.url, !!data?.seriesPage).catch(() => null);
+      if (local?.data) cover = 'data:image/jpeg;base64,' + local.data;
+      else roles.push('cover');
+    }
+    if (!data?.pages?.length && !data?.seriesPage) roles.push('reader');
+    if ((data?.chapters || []).filter(row => !row.navigation).length < 2 && !data?.catalogUrl) roles.push('chapters', 'catalog');
+    const choice = await MTReader.assist(state.tabId, target, roles);
+    if (choice.chapters && !data?.chapterPage && !choice.chapterPage) choice.seriesPage = true;
+    return {...data, ...(cover && {cover}), ...choice};
+  };
   renderWebReader(target, data);
+  if (recognized && !target.mangaPlus) {
+    const initial = state.snapshot;
+    recover().then(info => {
+      if (state.snapshot !== initial || state.capturingTab || state.requestingWebBatch) return;
+      if (Object.keys(info || {}).every(key => info[key] === initial[key])) return;
+      renderWebReader(target, info);
+      showWebChapters(state.snapshot);
+    }).catch(() => {});
+  }
+  if (!recognized && !target.mangaPlus) {
+    const button = el('button', {type: 'button', className: 'full-button secondary',
+      textContent: MTLocale.t('Nhận diện truyện bằng AI')});
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const result = await recover();
+        renderWebReader(target, result);
+        showWebChapters(state.snapshot);
+        if (!result.chapterPage && !result.seriesPage) say(MTLocale.t('AI chưa xác định được trang truyện.'), 'warn');
+      } catch (error) { fail(error); button.disabled = false; }
+    };
+    $('#actions').append(button);
+  }
   showWebChapters(state.snapshot);
   const catalog = state.snapshot.catalogUrl || (state.snapshot.seriesPage && target.url);
   if (catalog && !target.mangaPlus) {
@@ -267,7 +306,8 @@ function renderWebReader(target, data) {
   if (snapshot.cover) {
     try {
       const url = new URL(snapshot.cover, target.url);
-      if (url.protocol === 'https:' && !url.username && !url.password) {
+      if ((url.protocol === 'https:' && !url.username && !url.password) ||
+          /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,49152}$/.test(snapshot.cover)) {
         const image = el('img', {alt: '', referrerPolicy: 'no-referrer'});
         image.addEventListener('error', () => image.remove(), {once: true});
         image.src = url.href;
@@ -306,6 +346,7 @@ function showWebChapters(snapshot, note) {
   $('#webSeriesHeading').hidden = !snapshot?.title;
   $('#webSeriesSite').textContent = snapshot?.name || '';
   $('#webSeriesTitle').textContent = snapshot?.title || '';
+  $('#guideCatalog').hidden = !snapshot || !!(snapshot.mangaPlus || snapshot.cuuManga);
   const fromCatalog = state.webCatalog !== null;
   const chapters = state.webCatalog ?? snapshot?.chapters ?? [];
   const summary = chapters.length && snapshot?.mangaPlus ? chapters.length + MTLocale.t(' mục chương trên MANGA Plus') :
@@ -367,10 +408,34 @@ function chapterLink(href, title, current = false) {
   return link;
 }
 
+let guidePending;
+async function guideCatalog(snapshot) {
+  if (!guidePending || guidePending.url !== snapshot.url) {
+    const pending = {url:snapshot.url, result:MTGuide.catalog(state.tabId,snapshot.url)};
+    guidePending = pending;
+    pending.result.finally(() => { if (guidePending === pending) guidePending = null; }).catch(() => {});
+  }
+  const result = await guidePending.result;
+  if (state.snapshot?.url !== snapshot.url) return;
+  state.snapshot.catalogUrl = result.catalogUrl;
+  state.webCatalog = result.chapters;
+  showWebChapters(state.snapshot);
+}
+
+$('#guideCatalog').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try { await guideCatalog(state.snapshot); }
+  catch (error) { say(MTLocale.t(error.message),'warn'); }
+  finally { button.disabled = false; }
+};
+
 async function loadWebCatalog() {
   const snapshot = state.snapshot;
   const onCatalogPage = snapshot?.url && !snapshot.chapterPage && !snapshot.mangaPlus && !snapshot.cuuManga;
-  if (!(snapshot?.cuuManga || snapshot?.mangaPlusMenu ||
+  const canGuide = snapshot?.chapterPage && !snapshot.archive && !snapshot.mangaPlus &&
+    !snapshot.cuuManga && !snapshot.catalogUrl && (snapshot.chapters || []).filter(row=>!row.navigation).length < 2;
+  if (!(canGuide || snapshot?.cuuManga || snapshot?.mangaPlusMenu ||
       (snapshot?.catalogUrl && !snapshot.mangaPlus) || onCatalogPage) ||
       state.loadingWebCatalog || state.webCatalog !== null) return;
   state.loadingWebCatalog = true;
@@ -391,7 +456,21 @@ async function loadWebCatalog() {
         source: snapshot.url, catalog: snapshot.catalogUrl, chapterPage: snapshot.chapterPage});
       if (reply?.chapters?.length) state.webCatalog = reply.chapters;
     }
-    state.webCatalog ??= await MTReader.loadCatalog(state.tabId, snapshot);
+    if (!state.webCatalog && onCatalogPage && snapshot.seriesPage && snapshot.chapters?.length) {
+      state.webCatalog = snapshot.chapters;
+    }
+    if (!state.webCatalog) {
+      try { state.webCatalog = await MTReader.loadCatalog(state.tabId, snapshot); }
+      catch (error) {
+        if (snapshot.archive || snapshot.mangaPlus || snapshot.cuuManga) throw error;
+        await guideCatalog(snapshot);
+        return;
+      }
+    }
+    if (!snapshot.archive && !snapshot.mangaPlus && !snapshot.cuuManga &&
+        (state.webCatalog || snapshot.chapters || []).filter(row => !row.navigation).length < 2) {
+      await guideCatalog(snapshot);
+    }
     showWebChapters(snapshot);
   } catch (error) {
     const status = /^HTTP \d{3}$/.test(error.message) ? ' (' + error.message + ')' : '';
@@ -470,12 +549,12 @@ async function webBatchRequest(kind, payload = {}, origins = []) {
 function startWebBatch() {
   if ($('#sStart').disabled || !state.webPicked.length || !state.snapshot) return;
   const snapshot = state.snapshot;
-  const origin = MTReader.hostPattern(snapshot.url);
+  const origins = MTReader.batchOrigins(snapshot.url);
   const seriesSource = (state.webCatalog !== null && snapshot.catalogUrl) ||
     (snapshot.cuuManga && new URL('/mangas/' + snapshot.cuuManga, snapshot.url).href) ||
     ((snapshot.seriesPage || snapshot.mangaPlus === 'title') && snapshot.source) || undefined;
   return webBatchRequest('web-batch-start', {source: snapshot.url, seriesSource, title: snapshot.title,
-    chapters: state.webPicked}, [origin]);
+    chapters: state.webPicked}, origins);
 }
 
 $('#webBatchPause').addEventListener('click', () => webBatchRequest('web-batch-pause'));
@@ -498,7 +577,8 @@ function renderWebBatch(batch) {
   bar.max = batch.total;
   bar.value = done + failed;
   const progress = batch.progress;
-  $('#webBatchDetail').textContent = [batch.title, MTLocale.diagnostic(batch.problem) || (progress &&
+  $('#webBatchDetail').textContent = [batch.title, batch.unverified &&
+    batch.unverified + MTLocale.t(' chương chưa xác minh được tổng số trang'), MTLocale.diagnostic(batch.problem) || (progress &&
     [progress.chapter, progress.foreground && MTLocale.t('Đang thử lại trong tab mới'),
       progress.phase === 'scan' ? MTLocale.t('Đang cuộn để quét đủ trang') :
       progress.total && MTLocale.t('Đang gửi ') + progress.page + '/' + progress.total + MTLocale.t(' ảnh')].filter(Boolean).join(' · '))]

@@ -471,6 +471,24 @@ class ReaderUITests(unittest.TestCase):
         with mangat_store.database() as db:
             self.assertEqual(db.execute("SELECT state FROM inbox WHERE item=?", (item,)).fetchone()[0], "done")
 
+    def test_background_browser_import_keeps_desktop_focus_unchanged(self):
+        reader = self.reader
+        with mangat_store.database() as db:
+            db.execute(
+                "INSERT INTO inbox(kind,item,role,metadata) VALUES ('browser','2','translate',?)",
+                ('{"background":true}',),
+            )
+        future = Future()
+        with patch.object(reader.executor, "submit", return_value=future), \
+                patch.object(reader.window, "activateWindow") as activate, \
+                patch.object(reader.window, "raise_") as raise_window:
+            reader.poll_jobs()
+            future.set_result("work")
+            reader.poll_jobs()
+        activate.assert_not_called()
+        raise_window.assert_not_called()
+        self.assertEqual(reader.chapter_id, "2")
+
     def test_import_card_animates_from_queue_progress_and_reveals_saved_work(self):
         reader = self.reader
         reader.tabs.setCurrentIndex(0)

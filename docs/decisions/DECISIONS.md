@@ -1,6 +1,6 @@
 # Decision register
 
-Updated: 2026-12-01. This register separates user-discussed requirements from implementation proposals. Nothing here claims a released application implementation. The Qt Prototype lives under `runtime/`; its evidence is recorded as labels below and does not change any decision status.
+Updated: 2026-12-09. This register separates user-discussed requirements from implementation proposals. Nothing here claims a released application implementation. A local Prototype exists in a separate `runtime/` checkout; its evidence is recorded as labels below and does not change any decision status.
 
 ## Status meanings
 
@@ -52,6 +52,7 @@ Updated: 2026-12-01. This register separates user-discussed requirements from im
 | D-037 | Captured requirement | For a new work, use the existing RAG store for style/register and possible address examples. Automatically build and update the work's own memory after usable chapters, including names and special terms, directional address rules, the five nearest earlier chapter summaries, and durable story facts. See [chapter memory](../architecture/TRANSLATION.md#chapter-memory-lifecycle). |
 | D-038 | Captured requirement | Let users supply a separate Vietnamese reference release through the companion while reading an English release. Prefer image evidence for evaluating relevant matched excerpts and bound network model input. See [paired releases](../architecture/TRANSLATION.md#paired-english-and-vietnamese-releases). |
 | D-039 | Captured requirement | Default Dịch tự do to on for Vietnamese translation of a new work without an imported Vietnamese reference. Provide a visible switch and remember explicit choices by work. See [Reader translation style](../architecture/TRANSLATION.md#style-and-emphasis). |
+| D-040 | Captured requirement | Offer a simple community installation path for Windows and Ubuntu, with an app shortcut created on install. A one-line command is an option. See the [distribution proposal](../work/DISTRIBUTION.md). |
 
 ## Open choices
 
@@ -61,7 +62,7 @@ Updated: 2026-12-01. This register separates user-discussed requirements from im
 | O-002 | User-supplied API keys or optional hosted access? | Onboarding/cost/operations study; do not promise either service yet |
 | O-003 | Which starter/upstream should runtime code use? | The user-authorized fork of `hgmzhn/manga-translator-ui` was created at `TaiThanDen/manga-translator-ui` (GPL-3.0); it is not imported or selected as the runtime implementation. Evaluate it through SPIKE-001 with the companion browser extension. Evidence label: a Qt Prototype built on this fork is the path currently running, and Electron is a comparison option. This is an observation, not a decision. |
 | O-004 | Which layout/cleanup/font stack is good enough? | Synthetic and eligible real-page fixtures, glyph support, visual QA |
-| O-005 | Which OS ships first and what are minimum resources? | Packaging/performance measurements |
+| O-005 | Which OS ships first and what are minimum resources? | D-040 targets Windows and Ubuntu. The [distribution proposal](../work/DISTRIBUTION.md) identifies an initial x86-64 test matrix. Confirm release order and support through clean-machine and resource measurements. |
 | O-006 | Which additional domains, dictionaries and language pairs? | Source-specific capability, access terms, quality and maintenance |
 | O-007 | What release quality thresholds are appropriate? | Pilot + bilingual review; no invented universal quality score |
 | O-008 | What export formats and shared-pack governance? | User research, provenance and redistribution requirements |

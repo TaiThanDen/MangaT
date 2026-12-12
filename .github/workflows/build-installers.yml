@@ -27,6 +27,11 @@ jobs:
           python="$UV_PROJECT_ENVIRONMENT/bin/python"
           base=$("$python" -c 'import sys; print(sys.base_prefix)')
           version=$(tr -d '\r\n' < runtime/packaging/VERSION)
+          version=${version#v}
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo 'Release tag and MangaT package version must match' >&2
+            exit 1
+          fi
           "$python" scripts/distribution/build.py --python-root "$base" --output "$RUNNER_TEMP/mangat-release" --version "$version"
       - name: Verify install and uninstall
         shell: bash
@@ -67,7 +72,10 @@ jobs:
           Pop-Location
           $python = Join-Path $env:UV_PROJECT_ENVIRONMENT 'Scripts/python.exe'
           $base = & $python -c 'import sys; print(sys.base_prefix)'
-          $version = (Get-Content -Raw runtime/packaging/VERSION).Trim()
+          $version = (Get-Content -Raw runtime/packaging/VERSION).Trim() -creplace '^v', ''
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw 'Release tag and MangaT package version must match'
+          }
           $output = Join-Path $env:RUNNER_TEMP 'mangat-release'
           & $python scripts/distribution/build.py --python-root $base --output $output --version $version
           if ($LASTEXITCODE) { throw 'Bundle staging failed' }
@@ -79,6 +87,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'App launcher compilation failed' }
           & $csc /nologo /target:exe /platform:x64 /define:NATIVE_HOST /reference:System.Windows.Forms.dll "/out:$bundle/MangaTChromeHost.exe" $launcher
           if ($LASTEXITCODE) { throw 'Native host compilation failed' }
+          & $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll "/out:$bundle/MangaTUpdater.exe" scripts\distribution\WindowsUpdater.cs
+          if ($LASTEXITCODE) { throw 'Updater compilation failed' }
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           if (!(Test-Path $iscc)) {
             choco install innosetup --version=6.7.0 -y --no-progress

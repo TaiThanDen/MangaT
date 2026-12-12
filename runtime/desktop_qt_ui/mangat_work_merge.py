@@ -54,4 +54,3 @@ def merge_choices(db, work):
 def merge_destination(selected, other):
     # Keep MangaDex feeds, totals and primary metadata on the MangaDex work.
     return (other, selected) if ID.fullmatch(other) and not ID.fullmatch(selected) else (selected, other)
-

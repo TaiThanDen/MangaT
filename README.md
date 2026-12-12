@@ -14,10 +14,6 @@
 
 <p align="center">Desktop 3.0.10 · Chrome 0.2.6<br><a href="README.vi.md">Tiếng Việt</a> · <a href="#get-started">Get started</a> · <a href="https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.10">Release notes</a></p>
 
-https://github.com/user-attachments/assets/4bca1b3e-af1a-4dba-8a13-a9f9794d099e
-
-**Optional embedding.** On first launch, select **Install embedding** to download and set up local retrieval. A manual setup is also available. [Download the Qwen 512-dimensional archive](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.zip) · [Setup instructions](docs/INSTALL.md#5-thư-viện-sqlite-và-kho-embedding).
-
 ## Get started
 
 | Download | First step |

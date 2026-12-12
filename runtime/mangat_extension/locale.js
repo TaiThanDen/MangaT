@@ -3,6 +3,22 @@
 const MTLocale = (() => {
   // Vietnamese is the source copy. Only extension-owned text uses this catalog.
   const english = {
+    "API AI đã giới hạn yêu cầu (HTTP 429). Hãy thử lại sau.": "The AI API rate limit was reached (HTTP 429). Try again later.",
+    "Tìm mục lục bằng AI": "Find the chapter archive with AI",
+    "AI chưa tìm được mục lục có danh sách trang theo chương.": "AI could not find a chapter archive with page lists.",
+    "AI chưa xác định được ảnh truyện.": "AI could not identify the comic artwork.",
+    "Không xác minh được ảnh trong danh sách trang.": "Could not verify an image on the page list.",
+    "Danh sách ảnh trùng lặp.": "The page list contains duplicate images.",
+    "Cần cấp quyền đọc máy chủ ảnh.": "Allow access to the image host.",
+
+    "Hãy mở trình đọc GlobalComix để tải ảnh chương.": "Open the GlobalComix reader to download this chapter.",
+    "Không đọc đủ các trang được liệt kê trong mục lục.": "Couldn't read all pages listed in the archive.",
+    "Không tải được ảnh đã xác minh trong mục lục.": "Couldn't download a verified archive page.",
+    "Trình đọc tách chương thành nhiều địa chỉ trang.": "This reader splits a chapter across multiple page URLs.",
+    " chương chưa xác minh được tổng số trang": " chapters with an unverified page count",
+    "Nhận diện truyện bằng AI": "Identify manga with AI",
+    "AI chưa xác định được trang truyện.": "AI could not identify this manga page.",
+    "Không gọi được model nhận diện đã cấu hình trong MangaT.": "Could not reach the model configured in MangaT.",
     "Đang kiểm tra…": "Checking…",
     "Cài đặt": "Settings",
     "Thao tác MangaT": "MangaT actions",

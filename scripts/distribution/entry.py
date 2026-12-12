@@ -45,7 +45,8 @@ def main():
         runtime = SOURCE if sys.platform == "win32" else linux_runtime()
         os.chdir(runtime)
         sys.path.insert(0, str(runtime))
-        runpy.run_module("desktop_qt_ui.main", run_name="__main__")
+        module = "desktop_qt_ui.mangat_reader_ai" if sys.argv[1:2] == ["--reader-ai"] else "desktop_qt_ui.main"
+        runpy.run_module(module, run_name="__main__")
 
 
 if __name__ == "__main__":

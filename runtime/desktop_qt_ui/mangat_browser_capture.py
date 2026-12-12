@@ -37,8 +37,16 @@ def rendered_source(request, key="source"):
     if not value or re.search(r"[\x00-\x20\x7f\\]", value):
         raise ValueError("Địa chỉ trang đọc không hợp lệ.")
     parts = urlsplit(value)
+    gunner_page = (
+        key == "source" and parts.scheme == "https" and parts.netloc == "www.gunnerkrigg.com"
+        and parts.path == "/" and re.fullmatch(r"p=[1-9]\d{0,5}", parts.query)
+    )
+    rice_boy_page = (
+        key == "source" and parts.scheme == "https" and parts.netloc == "rice-boy.com"
+        and parts.path == "/rb/index.php" and re.fullmatch(r"c=[0-9]{3}", parts.query)
+    )
     if (parts.scheme not in ("https", "http") or not parts.hostname or
-            parts.username is not None or parts.password is not None or parts.query or parts.fragment):
+            parts.username is not None or parts.password is not None or (parts.query and not (gunner_page or rice_boy_page)) or parts.fragment):
         raise ValueError("Địa chỉ trang đọc không hợp lệ.")
     return parts.geturl()
 

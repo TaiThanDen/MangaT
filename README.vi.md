@@ -14,10 +14,6 @@
 
 <p align="center">Desktop 3.0.10 · Chrome 0.2.6<br><a href="README.md">English</a> · <a href="#bắt-đầu">Bắt đầu</a> · <a href="https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.10">Ghi chú phiên bản</a></p>
 
-https://github.com/user-attachments/assets/4bca1b3e-af1a-4dba-8a13-a9f9794d099e
-
-**Embedding tùy chọn.** Khi mở app lần đầu, chọn **Cài embedding** để tự tải và thiết lập truy xuất trên máy. Bạn cũng có thể cài thủ công. [Tải kho Qwen 512 chiều](https://github.com/TaiThanDen/MangaT/releases/download/v3.0.7/MangaT-Embedding-Qwen512.zip) · [Hướng dẫn cài đặt](docs/INSTALL.md#5-thư-viện-sqlite-và-kho-embedding).
-
 ## Bắt đầu
 
 | Tải xuống | Bước đầu tiên |

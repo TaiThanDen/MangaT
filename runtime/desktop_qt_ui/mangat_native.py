@@ -336,12 +336,43 @@ def cached_cover(request):
     return {"ok": True}
 
 
+def reader_ai(request):
+    roles, rows = request.get("roles"), request.get("candidates")
+    if (not isinstance(roles, list) or not 1 <= len(roles) <= 5
+            or (roles != ["step"] and not all(role in ("reader", "title", "cover", "catalog", "chapters") for role in roles))
+            or not isinstance(rows, list) or not 1 <= len(rows) <= 300):
+        raise ValueError("Dữ liệu nhận diện trang không hợp lệ.")
+    candidates = []
+    for index, row in enumerate(rows):
+        if (not isinstance(row, dict) or row.get("id") != index
+                or row.get("kind") not in (("open", "use_groups", "use_image", "reveal") if roles == ["step"] else ("reader", "title", "image", "link"))
+                or not isinstance(row.get("label"), str) or len(row["label"]) > 180):
+            raise ValueError("Dữ liệu nhận diện trang không hợp lệ.")
+        candidates.append(dict(id=index, kind=row["kind"], label=row["label"]))
+    entry = os.environ.get("MANGAT_INSTALLED_ENTRY")
+    command = ([str(venv_python()), "-I", "-B", entry, "--reader-ai"] if entry else
+               [str(venv_python()), "-m", "desktop_qt_ui.mangat_reader_ai"])
+    try:
+        run = subprocess.run(command, cwd=RUNTIME, input=json.dumps(dict(roles=roles, candidates=candidates)),
+                             text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             timeout=90 if roles == ["step"] else 55, check=True)
+        return {"ok": True, "selection": json.loads(run.stdout)}
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode == 29:
+            raise ValueError("API AI đã giới hạn yêu cầu (HTTP 429). Hãy thử lại sau.") from None
+        raise ValueError("Không gọi được model nhận diện đã cấu hình trong MangaT.") from None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise ValueError("Không gọi được model nhận diện đã cấu hình trong MangaT.") from None
+
+
 def handle(caller):
     if caller != origin():
         raise ValueError("Tiện ích Chrome không được đăng ký.")
     request = read_request()
     if isinstance(request, dict) and request.get("kind") == "ui-language":
         return {"ok": True, "uiLanguage": read_companion_language()}
+    if isinstance(request, dict) and request.get("kind") == "reader-ai":
+        return reader_ai(request)
     with companion_gate():
         return handle_request(request)
 

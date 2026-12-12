@@ -6,7 +6,8 @@ Read this router, [project status](work/STATUS.md), and [product overview](produ
 
 | Topic | Owning documents |
 | --- | --- |
-| Desktop app, Chrome extension, and optional embedding setup | [Installation](INSTALL.md) |
+| Desktop app, Chrome extension, and optional research index setup | [Installation](INSTALL.md) |
+| Community installers, app shortcuts, and release checks | [Windows and Ubuntu distribution proposal](work/DISTRIBUTION.md) |
 | Audience, purpose, and non-goals | [Overview](product/OVERVIEW.md) |
 | Feature support, reader/editor split, acceptance scenarios | [Requirements](product/REQUIREMENTS.md) |
 | Source browser, reader, sidebar, and editing | [User flows](product/USER_FLOWS.md) |

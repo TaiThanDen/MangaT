@@ -21,6 +21,41 @@ runtime_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../runtime" && pwd)
 [[ -f "$runtime_dir/pyproject.toml" && -f "$runtime_dir/uv.lock" ]] || fail 'The MangaT source checkout is incomplete.'
 cd -- "$runtime_dir"
 UV_PROJECT_ENVIRONMENT=.venv uv sync --locked --python 3.12 --no-default-groups --group "$backend"
-printf '\nStart MangaT:\n  cd %q && .venv/bin/python -m desktop_qt_ui.main\n' "$runtime_dir"
-printf '\nRegister the Chrome native host from that directory:\n  .venv/bin/python desktop_qt_ui/mangat_native.py --register-chrome\n'
-printf 'In chrome://extensions, enable Developer mode and load this unpacked extension:\n  %s/mangat_extension\n' "$runtime_dir"
+.venv/bin/python - "$runtime_dir" "${XDG_DATA_HOME:-$HOME/.local/share}" <<'PY'
+import sys
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+
+def desktop_string(value):
+    return value.translate(str.maketrans({"\\": "\\\\", " ": "\\s", "\n": "\\n", "\r": "\\r", "\t": "\\t"}))
+
+
+runtime = Path(sys.argv[1])
+applications = Path(sys.argv[2]) / "applications"
+applications.mkdir(parents=True, exist_ok=True)
+launcher = applications / "com.mangat.MangaT.desktop"
+icon = runtime / "doc/images/icon.png"
+
+entry = (
+    "[Desktop Entry]\n"
+    "Type=Application\n"
+    "Name=MangaT\n"
+    "Exec=/usr/bin/env .venv/bin/python -m desktop_qt_ui.main\n"
+    f"Path={desktop_string(str(runtime))}\n"
+    f"Icon={desktop_string(str(icon))}\n"
+    "Terminal=false\n"
+    "Categories=Graphics;Viewer;\n"
+)
+file = NamedTemporaryFile(mode="w", encoding="utf-8", dir=applications, delete=False)
+temporary = Path(file.name)
+try:
+    with file:
+        file.write(entry)
+    temporary.replace(launcher)
+finally:
+    temporary.unlink(missing_ok=True)
+PY
+printf '\nOpen MangaT from your desktop application launcher. For terminal diagnostics:\n  cd %q && .venv/bin/python -m desktop_qt_ui.main\n' "$runtime_dir"
+printf '\nFor Google Chrome, register the native host from that directory:\n  .venv/bin/python desktop_qt_ui/mangat_native.py --register-chrome\n'
+printf 'Then load this directory at chrome://extensions using Developer mode and Load unpacked:\n  %s/mangat_extension\n' "$runtime_dir"

@@ -59,6 +59,7 @@ def linux_package(bundle, output, version):
     install = {
         SCRIPTS / "mangat": ("usr/bin/mangat", 0o755),
         SCRIPTS / "mangat-chrome-host": ("usr/lib/mangat/mangat-chrome-host", 0o755),
+        SCRIPTS / "mangat_updater.py": ("usr/lib/mangat/mangat_updater.py", 0o644),
         SCRIPTS / "com.mangat.MangaT.desktop": ("usr/share/applications/com.mangat.MangaT.desktop", 0o644),
         bundle / "runtime/doc/images/icon.png": ("usr/share/pixmaps/com.mangat.MangaT.png", 0o644),
         bundle / "runtime/LICENSE.txt": ("usr/share/doc/mangat/copyright", 0o644),
@@ -81,7 +82,7 @@ def linux_package(bundle, output, version):
         "Depends: libasound2t64, libegl1, libgl1, libglib2.0-0t64, libgtk-3-0t64, libnss3, "
         "libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-render-util0, "
         "libxcb-xinerama0, libxcb-xkb1, libxcb-util1, libxcomposite1, libxdamage1, libxrandr2, "
-        "libxtst6, libxkbfile1, libfontconfig1, fonts-dejavu-core\n"
+        "libxtst6, libxkbfile1, libfontconfig1, fonts-dejavu-core, python3, pkexec\n"
         "Homepage: https://github.com/TaiThanDen/MangaT\n"
         "Description: MangaT desktop reader and Chrome companion host\n",
         encoding="ascii",
