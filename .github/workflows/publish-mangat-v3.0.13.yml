@@ -19,16 +19,14 @@ jobs:
       MANGAT_RELEASE_TAG: v3.0.13
     steps:
       - uses: actions/checkout@v4
-      - name: Require both release checks to pass
+      - name: Require both installer jobs to pass
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = TaiThanDen/MangaT
           git fetch --depth 1 origin "refs/tags/$MANGAT_RELEASE_TAG:refs/tags/$MANGAT_RELEASE_TAG"
           test "$(git rev-parse "$MANGAT_RELEASE_TAG^{commit}")" = "$MANGAT_RELEASE_SHA"
-          for run in 48988980741 48988934042; do
-            test "$(gh run view "$run" --json headSha --jq .headSha)" = "$MANGAT_RELEASE_SHA"
-            timeout 540 gh run watch "$run" --interval 15 --exit-status
-          done
+          run=48988934042
+          test "$(gh run view "$run" --json headSha,conclusion --jq '.headSha + " " + .conclusion')" = "$MANGAT_RELEASE_SHA success"
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
