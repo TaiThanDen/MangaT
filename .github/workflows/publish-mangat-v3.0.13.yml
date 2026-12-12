@@ -15,6 +15,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_PROMPT_DISABLED: '1'
+      GH_REPO: TaiThanDen/MangaT
       MANGAT_RELEASE_SHA: 5e5e6697964d9cb8722b3ed1479b8d4ca916ba5a
       MANGAT_RELEASE_TAG: v3.0.13
     steps:
