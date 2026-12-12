@@ -17,14 +17,14 @@ from services import (
     get_state_manager,
 )
 from services.file_list_data_service import FileCatalogSnapshot, FileListDataService
-from theme_registry import THEME_OPTIONS
+from theme_registry import THEME_OPTIONS, save_companion_language
 from ui.frameless_resize import FramelessResizeMixin
 from ui.main_page.view import MainView
 from ui.qt_localization import VietnameseQtTranslator
 from ui.secondary_pages.themed_message_box import show_error_dialog
 from ui.sidebar_icon import SidebarIcon
 from ui.widgets.motion_curves import motion_enabled, spring_curve
-from utils.app_version import format_app_title, get_app_version
+from utils.app_version import APP_NAME, format_app_title, get_app_version
 
 
 class MainWindow(FramelessResizeMixin, FluentWindow):
@@ -86,29 +86,45 @@ class MainWindow(FramelessResizeMixin, FluentWindow):
             return self.i18n.translate(key, **kwargs)
         return key
 
-    def show_first_run_device_settings(self):
+    def show_first_run_setup(self):
         if not self.config_service.first_run_settings_applied:
             return
         self.config_service.first_run_settings_applied = False
+        from ui.secondary_pages.first_run_setup import FirstRunSetup
+
         config = self.config_service.get_config()
-        content = self._t(
-            "first_run_device_settings_body",
-            device="GPU" if config.cli.use_gpu else "CPU",
-            detection=config.detector.detection_size,
-            inpainting=config.inpainter.inpainting_size,
-            batch=config.cli.batch_size,
+        locales = self.i18n.get_available_locales() if self.i18n else {}
+        target = self.mangat_library.target
+        dialog = FirstRunSetup(
+            self, config, self.i18n.translate if self.i18n else lambda key, locale, **values: key.format(**values),
+            [(code, info.name) for code, info in locales.items()],
+            self.i18n.get_current_locale() if self.i18n else "en_US",
+            [(target.itemData(index), target.itemText(index)) for index in range(target.count())],
         )
-        dialog = MessageBox(self._t("first_run_device_settings_title"), content, self)
-        dialog.yesButton.setText(self._t("first_run_device_settings_open"))
-        dialog.cancelButton.setText(self._t("first_run_device_settings_close"))
-        open_settings = dialog.exec()
+        if dialog.exec():
+            config = self.config_service.get_config().model_copy(deep=True)
+            config.app.ui_language = dialog.locale.currentData()
+            config.translator.target_lang = dialog.target.currentData()
+            self.config_service.set_config(config)
+            saved = self.config_service.save_config_file(self.config_service.user_config_path)
+            if self.i18n and config.app.ui_language != "auto" and self.i18n.set_locale(config.app.ui_language):
+                self._apply_qt_translator(config.app.ui_language)
+                self._refresh_ui_texts()
+            self.main_view.set_parameters(config.model_dump())
+            target.setCurrentIndex(target.findData(config.translator.target_lang))
+            if not saved:
+                QMessageBox.warning(self, self._t("Set up MangaT"),
+                                    self._t("Your choices are active now, but they could not be saved."))
+            if dialog.open_api:
+                self._switch_main_page("env")
+                self.main_view.env_tab_widget.setCurrentIndex(0)
+            else:
+                self.switchTo(self.mangat_library)
         dialog.deleteLater()
-        if open_settings:
-            QTimer.singleShot(0, lambda: self._switch_main_page("settings"))
 
     def _update_window_title(self):
         """Keep the product name stable across interface languages."""
-        self.setWindowTitle(format_app_title("Manga Translator UI", self.app_version))
+        self.setWindowTitle(format_app_title(APP_NAME, self.app_version))
 
     def _setup_logic_and_models(self):
         """实例化所有逻辑和数据模型"""
@@ -698,7 +714,11 @@ class MainWindow(FramelessResizeMixin, FluentWindow):
             self.logger.info(f"Language switched to: {locale_code}")
 
     def _apply_qt_translator(self, locale_code: str):
-        """加载 Qt 内建控件翻译（如 QColorDialog），使其跟随应用语言。"""
+        """Apply the interface locale to Qt controls and publish it to the companion."""
+        try:
+            save_companion_language(locale_code)
+        except OSError:
+            self.logger.warning("Could not share the interface language with the companion.", exc_info=True)
         app = QApplication.instance()
         if app is None:
             return

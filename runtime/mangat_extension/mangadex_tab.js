@@ -283,8 +283,9 @@ const MTTab = (() => {
     }
   }
 
-  async function sendImages(snapshot, info, onProgress, readImage, remoteOrigins = new Set()) {
-    const cover = captureCover(snapshot);
+  async function sendImages(snapshot, info, onProgress, readImage, remoteOrigins = new Set(), readCover) {
+    const cover = readCover ? readCover().catch(() => null).then(data => data || captureCover(snapshot)) :
+      captureCover(snapshot);
     const native = chrome.runtime.connectNative(MT.HOST);
     let pending;
     let disconnected;
@@ -297,24 +298,25 @@ const MTTab = (() => {
       else resolve(reply);
     };
     native.onMessage.addListener(reply => release(reply?.ok ? null :
-      new Error(reply?.error || 'MangaT từ chối dữ liệu ảnh.'), reply));
+      new Error(reply?.error || MTLocale.t('MangaT từ chối dữ liệu ảnh.')), reply));
     native.onDisconnect.addListener(() => {
       const reason = chrome.runtime.lastError?.message;
       const message = reason ? MT.describe(new MT.MtError(MT.nativeCode(reason))).text : '';
-      disconnected = new Error(message || 'Mất kết nối với MangaT khi gửi ảnh.');
+      disconnected = new Error(message || MTLocale.t('Mất kết nối với MangaT khi gửi ảnh.'));
       release(disconnected);
     });
     function send(message) {
       if (disconnected) return Promise.reject(disconnected);
       return new Promise((resolve, reject) => {
-        pending = {resolve, reject, timer: setTimeout(() => release(new Error('MangaT không trả lời kịp.')), 30000)};
+        pending = {resolve, reject, timer: setTimeout(() => release(new Error(MTLocale.t('MangaT không trả lời kịp.'))), 30000)};
         try { native.postMessage(message); } catch (e) { release(e); }
       });
     }
 
     try {
       const capture = readImage ? {mode: 'rendered', source: snapshot.source,
-        seriesSource: snapshot.seriesSource, batchCapture: snapshot.batchCapture} : {id: snapshot.id};
+        seriesSource: snapshot.seriesSource, batchCapture: snapshot.batchCapture,
+        backgroundCapture: snapshot.backgroundCapture} : {id: snapshot.id};
       await send({
         ...capture, kind: 'browser-capture', count: snapshot.pages.length,
         title: info?.title || snapshot.title, chapter: info?.chapter || snapshot.chapter,
@@ -345,5 +347,5 @@ const MTTab = (() => {
     }
   }
 
-  return {inspect, fromTabTitle, loadCatalog, requestImages, sendImages};
+  return {inspect, fromTabTitle, loadCatalog, requestImages, sendImages, captureCover};
 })();

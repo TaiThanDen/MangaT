@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MangaT
+Comment=Read and translate manga
+Exec=/usr/bin/mangat
+Icon=com.mangat.MangaT
+Terminal=false
+Categories=Graphics;Viewer;
