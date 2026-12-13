@@ -146,6 +146,10 @@ def database():
                 job INTEGER PRIMARY KEY REFERENCES inbox(id) ON DELETE CASCADE,
                 completed INTEGER NOT NULL, total INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS browser_capture_progress (
+                id TEXT PRIMARY KEY, work TEXT NOT NULL,
+                completed INTEGER NOT NULL, total INTEGER NOT NULL, expires INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS works (
                 id TEXT PRIMARY KEY, title TEXT, cover TEXT, original_lang TEXT,
                 description TEXT, updated TEXT DEFAULT CURRENT_TIMESTAMP

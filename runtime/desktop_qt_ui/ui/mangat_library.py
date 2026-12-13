@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+from threading import Event
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, QSettings, QSignalBlocker, QSize, QTimer, QUrl, Qt, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QKeySequence, QShortcut
@@ -25,7 +26,7 @@ from qfluentwidgets import (
 
 from ui.widgets.motion_widgets import Pivot, SwitchButton
 from ui.widgets.hover_hint import set_hover_hint
-from desktop_qt_ui.mangat_lettering import load_lettering_samples
+from desktop_qt_ui.mangat_lettering import lettering_metadata_path, load_lettering_samples
 from desktop_qt_ui.mangat_store import (
     ID, URL, MangaDex, available_pages, canonical_work, companion_gate, database, enqueue,
     has_vietnamese_reference, identifier, library_root, link_work, numbered_chapter, order,
@@ -180,6 +181,7 @@ class Library(QWidget):
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mangat-import")
         self.analysis_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mangat-memory")
         self.job = self.future = self.active_translation = None
+        self.chapter_review = None
         self.continuous_run = None
         self.active_memory_provider = ""
         self.translation_wave_page = None
@@ -545,7 +547,6 @@ class Library(QWidget):
         self.cancel_button.setEnabled(False)
         translation_tools.addSpacing(6)
         translation_tools.addLayout(translation)
-        self.lettering = ReaderLettering(self, translation_tools)
         self.continuous_status = label("", CaptionLabel)
         self.continuous_status.hide()
         translation_tools.addWidget(self.continuous_status)
@@ -554,12 +555,8 @@ class Library(QWidget):
         self.paired_button.hide()
         self.paired_manual = button("Chọn trang đối chiếu", self.pick_pair_pages, translation_tools)
         self.paired_manual.hide()
-        if hasattr(self.window, "_switch_main_page"):
-            button("Cấu hình API", lambda: self.window._switch_main_page("env"), translation_tools)
         self.ocr_button = button("OCR bản tham khảo", self.ocr_reference, translation_tools)
         self.ocr_button.setVisible(False)
-        self.text_button = button("Chữ trang này", self.open_reference_text, translation_tools)
-        self.text_button.setVisible(False)
         self.note_button = button("Trích dẫn trang", self.reference_note, translation_tools)
         self.note_button.setVisible(False)
         self.extract_button = button("Rút ngữ cảnh", self.analyze_reference, translation_tools)
@@ -568,6 +565,23 @@ class Library(QWidget):
         for control in self.translation_tools.findChildren(PushButton):
             if control is not self.translate_button:
                 style_reader_button(control)
+
+        self.page_tools, self.page_tools_toggle = self.reader_disclosure(
+            tools, "Công cụ trang", "pageToolsOpen", "Thu công cụ trang", "Mở công cụ trang",
+            spacing=6, default_open=False, full_width=True,
+        )
+        tools.addWidget(self.page_tools)
+        page_tools = self.page_tools.contents
+        self.art_repair_button = button("Vẽ lại vùng tranh", self.open_art_repair, page_tools)
+        self.art_repair_button.setEnabled(False)
+        self.lettering = ReaderLettering(self, page_tools)
+        self.text_button = button("Chữ trang này", self.open_reference_text, page_tools)
+        self.text_button.setEnabled(False)
+        if hasattr(self.window, "_switch_main_page"):
+            button("Cấu hình API", lambda: self.window._switch_main_page("env"), page_tools)
+        for control in self.page_tools.findChildren(PushButton):
+            style_reader_button(control)
+
         self.reader_feedback = QVBoxLayout()
         tools.addLayout(self.reader_feedback)
         tools.addStretch()
@@ -608,7 +622,7 @@ class Library(QWidget):
         return value
 
     @staticmethod
-    def reader_section(layout, title, action, *, divider):
+    def reader_section(layout, title, action, *, divider, full_width=False):
         if divider:
             divider = QFrame()
             divider.setObjectName("mangatReaderDivider")
@@ -617,12 +631,25 @@ class Library(QWidget):
             layout.addWidget(divider)
         heading = label(title, QLabel)
         heading.setObjectName("mangatReaderSection")
+        if full_width:
+            row = QHBoxLayout(action)
+            row.setContentsMargins(4, 0, 10, 0)
+            chevron = IconWidget(ReaderIcon.NEXT)
+            chevron.setFixedSize(18, 18)
+            heading.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            chevron.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            row.addWidget(heading, 1)
+            row.addWidget(chevron)
+            layout.addWidget(action)
+            return chevron.setIcon
         row = QHBoxLayout()
         row.addWidget(heading, 1)
         row.addWidget(action)
         layout.addLayout(row)
+        return action.setIcon
 
-    def reader_disclosure(self, layout, title, key, collapse, expand, *, spacing=8, divider=True):
+    def reader_disclosure(self, layout, title, key, collapse, expand, *, spacing=8, divider=True,
+                          default_open=True, full_width=False):
         body = ReaderSectionBody(spacing)
         viewport = self.reader_tools.viewport()
 
@@ -636,7 +663,7 @@ class Library(QWidget):
 
         def update(expanded, *, animate=False):
             toggle.setChecked(expanded)
-            toggle.setIcon(ReaderIcon.DOWN if expanded else ReaderIcon.NEXT)
+            set_icon(ReaderIcon.DOWN if expanded else ReaderIcon.NEXT)
             name = collapse if expanded else expand
             toggle.setAccessibleName(name)
             set_hover_hint(toggle, name)
@@ -647,10 +674,16 @@ class Library(QWidget):
             self.settings.setValue(key, expanded)
             update(expanded, animate=True)
 
-        toggle = reader_tool(ReaderIcon.NEXT, expand, clicked, height=30, quiet=True)
+        if full_width:
+            toggle = PushButton()
+            toggle.setMinimumHeight(36)
+            toggle.clicked.connect(clicked)
+            style_reader_button(toggle, quiet=True)
+        else:
+            toggle = reader_tool(ReaderIcon.NEXT, expand, clicked, height=30, quiet=True)
         toggle.setCheckable(True)
-        self.reader_section(layout, title, toggle, divider=divider)
-        update(self.settings.value(key, True, type=bool))
+        set_icon = self.reader_section(layout, title, toggle, divider=divider, full_width=full_width)
+        update(self.settings.value(key, default_open, type=bool))
         return body, toggle
 
     def place_reader_panel(self, pinned):
@@ -1320,7 +1353,7 @@ class Library(QWidget):
     def location_busy(self):
         worker = getattr(self.logic, "_translate_future", None)
         return (bool(self.future or self.continuation_job or self.analysis_future
-                     or self.reference_scan or self.active_translation or self.continuous_run)
+                     or self.reference_scan or self.active_translation or self.chapter_review or self.continuous_run)
                 or self.logic.state_manager.is_translating()
                 or (worker is not None and not worker.done()))
 
@@ -1369,6 +1402,7 @@ class Library(QWidget):
             self.set_location_error(error)
 
     def poll_jobs(self):
+        self.poll_chapter_review()
         continuation_job = self.continuation_job
         self.poll_continuation()
         if continuation_job and not self.continuation_job and self.tabs.currentIndex() == 2:
@@ -1403,19 +1437,16 @@ class Library(QWidget):
                 if language:
                     self.refresh_catalog_cards()
                 completed = bool(language and indices and self.translation_pages_ready.issuperset(indices.values()))
-                if completed and provider in SUPPORTED:
-                    self.queue_chapter_memory(chapter, language, output.name, provider)
-                if self.continuous_run:
-                    if not completed:
-                        self.finish_continuous(tr("reader.continuous_incomplete"))
-                    elif provider in SUPPORTED:
-                        self.continuous_run.waiting_revision = output.name
-                        self.continuous_status.setText(tr("reader.continuous_waiting_memory"))
+                if completed:
+                    if not self.start_chapter_review(chapter, language, output.name, provider):
+                        self.finish_chapter_translation(chapter, language, output.name, provider)
+                elif self.continuous_run:
+                    self.finish_continuous(tr("reader.continuous_incomplete"))
                 if self.reference_scan:
                     chapter, target, paths, config = self.reference_scan
                     self.reference_scan = None
                     self.submit_reference(chapter, target, paths, config)
-        if self.continuous_run and not self.active_translation:
+        if self.continuous_run and not self.active_translation and not self.chapter_review:
             self.advance_continuous()
         if self.future:
             if not self.future.done():
@@ -1444,9 +1475,15 @@ class Library(QWidget):
                 return
             if work:
                 if reveal_delay:
-                    QTimer.singleShot(reveal_delay, lambda: self.finish_import_navigation(
-                        job, work, landing,
-                    ) if self.catalog.isVisible() else None)
+                    timer = QTimer(self, singleShot=True)
+
+                    def navigate_after_reveal():
+                        timer.deleteLater()
+                        if self.catalog.isVisible():
+                            self.finish_import_navigation(job, work, landing)
+
+                    timer.timeout.connect(navigate_after_reveal)
+                    timer.start(reveal_delay)
                 else:
                     self.finish_import_navigation(job, work, landing)
             return
@@ -1456,12 +1493,22 @@ class Library(QWidget):
                 db.execute("UPDATE inbox SET state='processing' WHERE id=?", (job["id"],))
                 db.execute("DELETE FROM inbox_progress WHERE job=?", (job["id"],))
                 self.update_catalog_import(db, dict(job))
-            elif self.catalog.isVisible() and self.catalog.works:
-                totals = dict(db.execute("""
-                    SELECT t.work,t.total FROM mangadex_chapter_totals t JOIN works w ON w.id=t.work
-                """))
-                if any(totals.get(work.id) != work.chapter_total for work in self.catalog.works):
-                    self.refresh_catalog_cards(db=db)
+            else:
+                capture = db.execute("""
+                    SELECT work, completed, total FROM browser_capture_progress
+                    WHERE expires > CAST(strftime('%s', 'now') AS INTEGER)
+                    ORDER BY expires DESC, rowid DESC LIMIT 1
+                """).fetchone()
+                if capture:
+                    self.catalog.show_import(canonical_work(db, capture["work"]), capture["completed"], capture["total"])
+                elif self.catalog.import_state is not None:
+                    self.catalog.finish_import(None)
+                if self.catalog.isVisible() and self.catalog.works:
+                    totals = dict(db.execute("""
+                        SELECT t.work,t.total FROM mangadex_chapter_totals t JOIN works w ON w.id=t.work
+                    """))
+                    if any(totals.get(work.id) != work.chapter_total for work in self.catalog.works):
+                        self.refresh_catalog_cards(db=db)
         if job:
             self.job = dict(job)
             self.future = self.executor.submit(self.import_job, self.job)
@@ -1745,7 +1792,6 @@ class Library(QWidget):
             self.resume_button.setEnabled(True)
             self.resume_button.show()
         self.ocr_button.setVisible(bool(row["reference"]))
-        self.text_button.setVisible(bool(row["reference"]))
         self.note_button.setVisible(bool(row["reference"]))
         self.extract_button.setVisible(bool(row["reference"]))
         chapter_heading = f"Chương {row['number'] or '—'}"
@@ -1987,7 +2033,77 @@ class Library(QWidget):
             rows = db.execute(
                 "SELECT page,path FROM translations WHERE chapter=? AND language=?", (chapter, language),
             ).fetchall()
-        return {row["page"]: row["path"] for row in rows if Path(row["path"]).is_file()}
+        saved = {}
+        for row in rows:
+            path = Path(row["path"])
+            try:
+                if path.is_file() and path.stat().st_size:
+                    saved[row["page"]] = row["path"]
+            except FileNotFoundError:
+                pass
+        return saved
+
+    def start_chapter_review(self, chapter, language, revision, provider):
+        if language != "VIN":
+            return False
+        with database() as db:
+            record = db.execute("SELECT work,pages FROM chapters WHERE id=?", (chapter,)).fetchone()
+        sources = available_pages(record["pages"]) if record else []
+        saved = self.saved_translation_paths(chapter, language)
+        if not sources or any(index not in saved for index in range(len(sources))):
+            return False
+        pages = [(index, source, saved[index]) for index, source in enumerate(sources)]
+        if not any(lettering_metadata_path(source, path) for _, source, path in pages):
+            return False
+        from desktop_qt_ui.mangat_review import review_chapter
+
+        cancelled = Event()
+        config = self.logic.config_service.get_config().model_dump()
+        config["translator"]["translator"] = provider
+        config["translator"]["mangat_context"] = self.chapter_context(record["work"], chapter, language)
+        translation = getattr(self.logic, "_translate_future", None)
+
+        def run_review():
+            if translation is not None:
+                translation.result()
+            return asyncio.run(review_chapter(chapter, language, pages, config, cancelled))
+
+        future = self.analysis_executor.submit(run_review)
+        self.chapter_review = future, cancelled, chapter, language, revision, provider
+        self.status.setText("Đang rà soát ô thoại và lời dẫn đã dịch…")
+        self.cancel_button.setEnabled(True)
+        if self.continuous_run:
+            self.continuous_status.setText("Đang rà soát bản dịch trước khi chuyển chương…")
+        return True
+
+    def poll_chapter_review(self):
+        if not self.chapter_review or not self.chapter_review[0].done():
+            return
+        future, cancelled, chapter, language, revision, provider = self.chapter_review
+        self.chapter_review = None
+        try:
+            result = future.result()
+        except Exception:
+            details = "Không hoàn tất rà soát chương. Các bản dịch đã lưu vẫn đọc được."
+        else:
+            details = ("Đã dừng rà soát" if cancelled.is_set() else "Đã rà soát chương")
+            details += f" · Đã sửa {result.repaired} vùng chữ"
+            if result.unresolved:
+                details += f" · {result.unresolved} vùng còn cần kiểm tra"
+            if result.unreadable:
+                details += f" · Thiếu dữ liệu dàn chữ ở {result.unreadable} trang"
+        self.status.setText(details)
+        self.cancel_button.setEnabled(self.continuous_run is not None)
+        if chapter == self.chapter_id:
+            self.refresh_versions()
+        self.finish_chapter_translation(chapter, language, revision, provider)
+
+    def finish_chapter_translation(self, chapter, language, revision, provider):
+        if revision and provider in SUPPORTED:
+            self.queue_chapter_memory(chapter, language, revision, provider)
+            if self.continuous_run:
+                self.continuous_run.waiting_revision = revision
+                self.continuous_status.setText(tr("reader.continuous_waiting_memory"))
 
     def queue_chapter_memory(self, chapter, language, revision, provider):
         outputs = self.saved_translation_paths(chapter, language)
@@ -2002,15 +2118,23 @@ class Library(QWidget):
     def render_page(self, *_):
         if not self.pages or self.index >= len(self.pages):
             self.cancel_lettering()
-            if hasattr(self, "lettering"):
+            if hasattr(self, "page_tools"):
+                self.art_repair_button.setEnabled(False)
+                self.text_button.setEnabled(False)
                 self.lettering.update_page(None)
             self.reader_display_paths = []
             self.sync_translation_effects()
             return
         language = self.version.currentData()
         versions = self.saved_translation_paths(self.chapter_id, language)
-        if hasattr(self, "lettering"):
-            self.lettering.update_page(versions.get(self.index))
+        translated = versions.get(self.index)
+        can_read_text = bool(translated or (self.reader_row and self.reader_row["reference"]))
+        self.art_repair_button.setEnabled(True)
+        self.text_button.setEnabled(can_read_text)
+        set_hover_hint(self.text_button, "Chữ trang này" if can_read_text else "Có chữ trang khi mở bản dịch hoặc bản tham khảo.")
+        self.lettering.update_page(translated)
+        if not translated:
+            self.lettering.toggle.setToolTip("Mở bản dịch đã lưu để sửa kiểu chữ.")
         self.page_count.setText(
             f"{self.index + 1} / {len(self.pages)}"
             + (" · Đang hiện bản nguồn" if language and self.index not in versions else "")
@@ -2332,6 +2456,8 @@ class Library(QWidget):
         return True
 
     def advance_continuous(self):
+        if self.chapter_review:
+            return
         run = self.continuous_run
         if run.acquisition and not self.continuous_acquisition_ready(run):
             return
@@ -2383,7 +2509,7 @@ class Library(QWidget):
                 return
 
     def translate(self):
-        if not self.pages or self.active_translation or self.continuous_run:
+        if not self.pages or self.active_translation or self.chapter_review or self.continuous_run:
             return
         language, chapter = self.target.currentData(), self.chapter_id
         pages = self.pages
@@ -2417,6 +2543,9 @@ class Library(QWidget):
         if not pending:
             self.pending_version_selection[chapter] = language
             self.refresh_versions()
+            provider = self.logic.config_service.get_config().translator.translator
+            if self.start_chapter_review(chapter, language, "", provider):
+                return
             self.status.setText(f"Đã dịch đủ {len(self.pages)} trang sang {language_name(language)}.")
             if self.continuous_run:
                 self.advance_continuous()
@@ -2480,7 +2609,7 @@ class Library(QWidget):
         return True
 
     def ocr_reference(self):
-        if not self.pages or self.active_translation or self.continuous_run:
+        if not self.pages or self.active_translation or self.chapter_review or self.continuous_run:
             return False
         output = library_root() / "reference-ocr" / self.chapter_id
         if self.logic.start_library_translation(self.pages, str(output), self.target.currentData(),
@@ -2534,12 +2663,25 @@ class Library(QWidget):
     def cancel_task(self):
         if self.continuous_run:
             self.finish_continuous(tr("reader.continuous_stopped"))
+        if self.chapter_review:
+            self.chapter_review[1].set()
+            self.cancel_button.setEnabled(False)
+            self.status.setText("Đang dừng rà soát…")
         if self.active_translation and self.logic.stop_task():
             self.reference_scan = None
             self.extract_button.setEnabled(self.analysis_future is None)
             self.cancel_button.setEnabled(False)
             self.status.setText("Đang dừng tác vụ…")
             self.sync_translation_effects()
+
+    def open_art_repair(self):
+        from .mangat_art_repair import Repair
+        if self.pages:
+            try:
+                if Repair(self).exec():
+                    self.render_page()
+            except (OSError, ValueError) as exc:
+                self.status.setText(str(exc))
 
     def open_reference_text(self):
         from manga_translator.utils.path_manager import find_json_path, get_original_txt_path
@@ -2549,13 +2691,21 @@ class Library(QWidget):
         image = self.pages[self.index]
         path = Path(get_original_txt_path(image, create_dir=False))
         notes = []
-        sidecar = find_json_path(image)
+        language = self.version.currentData()
+        translated = self.saved_translation_paths(self.chapter_id, language).get(self.index)
+        revision_file = Path(translated).with_suffix(".lettering.json") if translated else None
+        sidecar = revision_file if revision_file and revision_file.is_file() else find_json_path(image)
         if sidecar:
             try:
                 with Path(sidecar).open(encoding="utf-8") as file:
-                    payload = json.loads(file.read(4_000_001))
+                    payload = json.load(file)
                 entry = payload.get(str(Path(image).absolute()), payload)
+                recorded = entry.get("last_output_path")
+                if translated and sidecar != revision_file and recorded and Path(recorded).resolve() != Path(translated).resolve():
+                    entry = {}
                 for row in entry.get("regions", ()):
+                    if translated and row.get("target_lang") != language:
+                        continue
                     note = row.get("reader_layout_fallback")
                     if isinstance(note, dict) and note.get("text"):
                         notes.append(note["text"])
@@ -2566,7 +2716,8 @@ class Library(QWidget):
             with path.open(encoding="utf-8", errors="replace") as file:
                 source_text = file.read(100_000)
         if not notes and not source_text:
-            self.status.setText("Chưa có chữ OCR cho trang này. Hãy chạy OCR bản tham khảo trước.")
+            self.status.setText("Trang này chưa có chữ lưu riêng." if translated else
+                                "Chưa có chữ OCR cho trang này. Hãy chạy OCR bản tham khảo trước.")
             return
         from PyQt6.QtWidgets import QDialog
 

@@ -10,6 +10,8 @@ const MTReader = (() => {
   }
 
   const numberedRoutePattern = String.raw`^(/[^/]+(?:/[^/]+)*?)/(?:([0-9]+)-)?(?:chapter|chap|chuong|episode)-([0-9]+(?:[.,-][0-9]+)?[a-z]?)/?$`;
+  const manhwaBuddyOrigin = 'https://manhwabuddy.com';
+  const manhwaBuddyImageOrigin = 'https://img03.manhwabuddy.com';
 
   const archives = {
     'https://www.meekcomic.com': ['comicpress', '/archives/', 'The Meek', '#comic img', '/comics/', '^/comic/[^/?]+/$'],
@@ -50,11 +52,12 @@ const MTReader = (() => {
       const archive = archiveFor(address);
       const route = archive ? null : numberedRoute(address.pathname);
       const seriesSource = route ? new URL(route.series, address.origin).href : '';
+      const manhwaBuddy = address.origin === manhwaBuddyOrigin && /^\/manhwa\/[^/]+$/.test(route?.series || '');
       return {
         url: address.href, source: address.origin + address.pathname + (gunnerPage || archive?.kind === 'rice' ? address.search : ''),
         name: cuu ? 'Cứu Truyện' : mangaPlus ? 'MANGA Plus' : address.hostname,
         title: typeof title === 'string' ? title.trim().slice(0, 400) : '',
-        cuu, cuuManga, archive, globalComix, release: release?.[2], viewer: viewer?.[1], gunner, gunnerPage, mangaPlus, mangadexChapter, route, seriesSource
+        cuu, cuuManga, archive, globalComix, release: release?.[2], viewer: viewer?.[1], gunner, gunnerPage, mangaPlus, mangadexChapter, route, seriesSource, manhwaBuddy
       };
     } catch { return null; }
   }
@@ -306,6 +309,10 @@ const MTReader = (() => {
       /^(?:page|trang)\s*#?\s*(\d+)(?:\s*(?:of|\/)\s*\d+)?$/i;
     const pageNumber = node => {
       const label = node.getAttribute('alt') || node.getAttribute('aria-label') || '';
+      if (target.manhwaBuddy) {
+        const match = label.match(/\sChapter\s+(\d+(?:\.\d+)?[a-z]?)\s+-\s+Page\s+([1-9]\d{0,2})$/i);
+        return match?.[1].toLowerCase() === target.route.number ? Number(match[2]) : null;
+      }
       const position = node.dataset.page || node.closest('[data-page]')?.dataset.page ||
         label.match(pageLabel)?.[1];
       return /^[1-9]\d{0,2}$/.test(position) ? Number(position) : null;
@@ -327,6 +334,9 @@ const MTReader = (() => {
       !!candidateRoot.querySelector('.webcomic-page img[alt*=", Page "]');
     const numberedReader = reader?.matches('main[class*="long-strip" i]') && reader.querySelector('[data-page]');
     const pageNodes = () => [...candidateRoot.querySelectorAll('img, canvas')].filter(node => {
+      if (target.manhwaBuddy) {
+        return !!reader && node.tagName === 'IMG' && !!pageNumber(node) && !!imageURL(node) && visible(node);
+      }
       if (target.viewer) {
         const number = pageNumber(node);
         const asset = webURL(imageURL(node));
@@ -1021,6 +1031,7 @@ const MTReader = (() => {
     if (origin === 'https://globalcomix.com') {
       origins.push('https://reader-cdn.globalcomix.com/*', 'https://img.globalcomix.com/*');
     }
+    if (origin === manhwaBuddyOrigin) origins.push(hostPattern(manhwaBuddyImageOrigin));
     return origins;
   }
 

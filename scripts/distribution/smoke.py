@@ -38,6 +38,19 @@ def verify_window():
         dialog = UpdateDialog(info, lambda key, **values: key.format(**values), window)
         ok = dialog.yesButton.text() == "Update Now"
         dialog.deleteLater()
+    if ok and sys.platform == "linux":
+        from manga_translator.utils.inference import ModelWrapper
+
+        model_cache = Path(ModelWrapper._MODEL_DIR)
+        expected = Path(os.environ["XDG_DATA_HOME"]) / "mangat/desktop-runtime/models"
+        ok = model_cache == expected
+        if ok:
+            try:
+                model_cache.mkdir(exist_ok=True)
+                (model_cache / "write-check").write_bytes(b"cache")
+            except OSError as error:
+                print(f"Model cache is not writable: {error}", file=sys.stderr)
+                ok = False
     app.exit(0 if ok else 1)
 
 def checked_exec():
@@ -83,7 +96,7 @@ def check():
         assert (work / "library/library.sqlite3").is_file()
         subprocess.run([str(python), "-I", "-B", "-c", WINDOW_CHECK, str(bundle / "mangat_entry.py")],
                        check=True, timeout=120, env=env)
-        print("Installed native host, Qt window and Update Now button passed.")
+        print("Installed native host, Qt window, Update Now button and applicable model cache checks passed.")
 
 
 if __name__ == "__main__":

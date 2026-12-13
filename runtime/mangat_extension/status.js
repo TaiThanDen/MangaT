@@ -327,7 +327,7 @@ function renderWebReader(target, data) {
       icon('translate'), MTLocale.t('Dịch chương này'));
     importChapter.addEventListener('click', () => webBatchRequest('web-tab-import', {
       tabId: state.tabId, source: target.url, title: snapshot.title
-    }));
+    }, target.manhwaBuddy ? MTReader.batchOrigins(target.url).slice(1) : []));
     $('#actions').append(importChapter, el('p', {className: 'hint',
       textContent: snapshot.overLimit ? MTLocale.t('Mỗi chương hỗ trợ tối đa 100 ảnh.') :
         MTLocale.t('Tự cuộn để quét đủ trang, sau đó tải chương vào MangaT.')}));

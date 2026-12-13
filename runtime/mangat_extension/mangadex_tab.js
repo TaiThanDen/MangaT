@@ -353,6 +353,7 @@ const MTTab = (() => {
         backgroundCapture: snapshot.backgroundCapture} : {id: snapshot.id};
       await send({
         ...capture, kind: 'browser-capture', count: snapshot.pages.length,
+        captureId: snapshot.captureId,
         title: info?.title || snapshot.title, chapter: info?.chapter || snapshot.chapter,
         language: info?.lang || snapshot.lang, group: info?.group || snapshot.group
       });

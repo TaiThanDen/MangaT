@@ -282,6 +282,29 @@ class BrowserCaptureTests(NativeCase):
         finally:
             client.http.close()
 
+    def test_capture_progress_is_available_before_any_pages_are_saved(self):
+        capture, chunk, page, finish = self.capture_frames()
+        source = "https://reader.example/series/chapter-11"
+        capture = dict(capture, mode="rendered", source=source, captureId=VI)
+        self.run_handle(frame(dict(capture, kind="browser-capture-start")))
+
+        def progress():
+            with store.database() as db:
+                return [tuple(row) for row in db.execute("SELECT id,completed,total FROM browser_capture_progress")]
+
+        self.assertEqual(progress(), [(VI, 0, 0)])
+        self.assertEqual(self.inbox(), [])
+        observed = []
+        with mock.patch.object(native, "write_reply", side_effect=lambda _: observed.append(progress())):
+            self.run_handle(b"".join(map(frame, (capture, chunk, page, finish))))
+        self.assertEqual(observed, [[(VI, 0, 1)], [(VI, 0, 1)], [(VI, 1, 1)]])
+        self.assertEqual(progress(), [])
+        self.assertEqual(len(self.inbox()), 1)
+
+        self.run_handle(frame(dict(capture, kind="browser-capture-start")))
+        self.run_handle(frame({"kind": "browser-capture-stop", "captureId": VI}))
+        self.assertEqual(progress(), [])
+
     def test_browser_capture_saves_images_in_the_selected_root(self):
         destination = self.tmp / "external"
         destination.mkdir()
@@ -303,6 +326,8 @@ class BrowserCaptureTests(NativeCase):
             with self.subTest(packets=packets), mock.patch.object(native, "write_reply"), self.assertRaises(ValueError):
                 self.run_handle(b"".join(map(frame, packets)))
         self.assertEqual(self.inbox(), [])
+        with store.database() as db:
+            self.assertEqual(list(db.execute("SELECT id FROM browser_capture_progress")), [])
         self.assertEqual(list((store.ROOT / "browser-captures").iterdir()), [])
 
     def test_other_readers_keep_their_source_url_and_separate_edition(self):

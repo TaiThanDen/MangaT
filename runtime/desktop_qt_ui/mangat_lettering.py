@@ -100,23 +100,32 @@ def _rgb(path):
         return np.array(ImageOps.exif_transpose(image).convert("RGB"))
 
 
-def load_lettering_page(source_path, translated_path, language):
+def lettering_metadata_path(source_path, translated_path):
     translated_path = Path(translated_path)
-    metadata_path = translated_path.with_suffix(".lettering.json")
-    legacy = not metadata_path.is_file()
-    if legacy:
-        metadata_path = find_json_path(source_path)
+    sidecar = translated_path.with_suffix(".lettering.json")
+    return sidecar if sidecar.is_file() else find_json_path(source_path)
+
+
+def load_lettering_metadata(source_path, translated_path):
+    translated_path = Path(translated_path)
+    metadata_path = lettering_metadata_path(source_path, translated_path)
     if not metadata_path:
         raise ValueError("Trang này thiếu dữ liệu dàn chữ để sửa riêng từng vùng.")
     raw = json.loads(Path(metadata_path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError("Dữ liệu dàn chữ trên trang này không đọc được.")
     metadata = raw if isinstance(raw.get("regions"), list) else next(iter(raw.values()), {})
-    if not isinstance(metadata, dict):
+    if not isinstance(metadata, dict) or not isinstance(metadata.get("regions"), list):
         raise ValueError("Dữ liệu dàn chữ trên trang này không đọc được.")
     recorded = metadata.get("last_output_path")
-    if legacy and recorded and Path(recorded).resolve() != translated_path.resolve():
+    if recorded and Path(recorded).resolve() != translated_path.resolve():
         raise ValueError("Dữ liệu dàn chữ đã lưu thuộc một bản dịch khác.")
+    return metadata
+
+
+def load_lettering_page(source_path, translated_path, language):
+    translated_path = Path(translated_path)
+    metadata = load_lettering_metadata(source_path, translated_path)
     clean_name = metadata.get("reader_clean_background")
     if clean_name and isinstance(clean_name, str) and Path(clean_name).name == clean_name:
         clean_path = translated_path.with_name(clean_name)
@@ -314,7 +323,15 @@ def _lobe_boundary(inside, first, second):
 
 
 def _one_dialogue_text(region):
-    return " ".join(region.data["translation"].split())
+    text = region.data["translation"]
+    saved = region.data.get("reader_layout_fallback") or {}
+    if saved.get("reason") == "no_readable_fit" and not region.data.get("translation_rich"):
+        # The failed layout may contain its own [BR] markers. Fit the saved
+        # sentence again so those breaks do not constrain the repair.
+        plain = saved.get("text") or region.data.get("translation_pre_layout")
+        if plain:
+            text = plain.upper() if text.isupper() else plain
+    return " ".join(text.split())
 
 
 def _continues_dialogue(first, second):
@@ -553,7 +570,7 @@ def _erase_drawn(clean, source, translated, protected, areas, offset, line_heigh
     return restore
 
 
-def preview_dialogue(page, region, style, ink, *, target_outline=None, erase_outlines=()):
+def preview_dialogue(page, region, style, ink, *, target_outline=None, erase_outlines=(), config=None):
     areas = [drawn_region(outline, page.clean.shape) for outline in erase_outlines]
     horizontal = region.data.get("direction", "h") == "h" and region.data.get("perspective_quad") is None
     search = list(areas)
@@ -679,10 +696,11 @@ def preview_dialogue(page, region, style, ink, *, target_outline=None, erase_out
         preferred = np.concatenate(
             [member.source_lines for member in members], axis=0,
         ).mean(axis=(0, 1))
-    fit = _fit_reader_lettering(page.clean, block, region.points, Config(), (plain, rich), room, x, y, typical,
+    config = config or Config()
+    fit = _fit_reader_lettering(page.clean, block, region.points, config, (plain, rich), room, x, y, typical,
                                 max_lines=preserve_words, preferred_center=preferred, fill_outline=target_outline is not None)
     if fit is None and target_outline is None:
-        fit = _fit_reader_lettering(page.clean, block, region.points, Config(), (plain, rich), room, x, y, typical,
+        fit = _fit_reader_lettering(page.clean, block, region.points, config, (plain, rich), room, x, y, typical,
                                     preferred_center=preferred)
     if fit is None:
         raise DialogueNeedsInput("Chữ chưa vừa vùng đã chọn. Khoanh vùng đặt chữ rộng hơn.", "target")

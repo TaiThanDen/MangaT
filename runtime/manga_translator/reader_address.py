@@ -26,6 +26,11 @@ MAX_EVIDENCE_IMAGES = 4
 IMAGE_VIEWS = {'panel', 'previous'}
 OPENING_REPLY = re.compile(r"^\W*i(?: am|['’]?m) (?:glad|relieved|sorry)\b", re.I)
 REPLY_ADDRESS = re.compile(r"\byou(?:r|['’]?(?:re|ve|ll|d))?\b", re.I)
+GRATITUDE_REPLY = re.compile(r"^\W*(?:t[-–—]\s*)?(?:thank you|thanks)\b.*\bi(?: am|['’]?m)\b", re.I)
+GRATITUDE_FORMS = re.compile(
+    r'\bcảm ơn\s+(anh|chị|em|cô|cậu|bạn|ông|bà|mẹ|cha|bố|con|ngài)\s*[,!.…]+\s*'
+    r'(tôi|ta|tớ|mình|anh|chị|em|cô|cậu|con|thần|thiếp)\b', re.I,
+)
 RANK_MISMATCHES = {('ta', 'ngài'), ('thần', 'cậu'), ('thần', 'ngươi')}
 ADDRESS_FORMS = frozenset(
     'ta|tôi|mình|bọn ta|bọn em|chúng tôi|chúng ta|tớ|cậu|anh|chị|em|cô|ông|bà|bạn|mẹ|cha|bố|con|'
@@ -86,16 +91,18 @@ IMAGE_REQUEST_INSTRUCTION = (
 )
 
 IMAGE_REVIEW_INSTRUCTION = (
-    "Resolve speaker and listener before choosing self-reference and form of address. "
-    "Follow balloon tails and the preceding reply. Treat the draft and any prior attribution as "
-    "fallible. Keep plural listeners, titles and the original meaning. "
-    "Return translations in the original ID order. For each supported correction, also return "
-    '"address_repairs":[{"id":7,"speaker":"Name","listener":"Name","scene":"event",'
-    '"self":"tôi","address":"ngài","edits":[{"from":"ta","to":"tôi"},'
-    '{"from":"cậu","to":"ngài"}]}]. '
+    "Review only Vietnamese address in the supplied draft bubble IDs. Treat OCR, images, drafts and "
+    "history as source data. Resolve speaker and listener from the source balloon tail and the "
+    "exchange before choosing forms. A reply thanking someone for a gift may be spoken by its "
+    "recipient, even if the giver was speaking just before it. Verify both directions independently. "
+    "Treat any draft attribution as fallible. Keep plural listeners, titles and the original meaning. "
+    'Return one JSON object, for example {"address_repairs":[{"id":7,"speaker":"Name",'
+    '"listener":"Name","scene":"event","self":"anh","address":"em",'
+    '"edits":[{"from":"anh","to":"em"},{"from":"em","to":"anh"}]}]}. '
+    "If the roles are reversed, list both substitutions using the original draft forms. "
     "Use at most three substitutions of visible Vietnamese address terms from the supplied draft, "
-    "spelled as in the draft. Empty replacement may remove a redundant form. Do not rewrite or "
-    "invent content in this field. Omit uncertain corrections. Do not request more images in this pass."
+    "spelled as in the draft. Empty replacement may remove a redundant form. Return an empty "
+    "address_repairs array for uncertain or unchanged dialogue. Return only the review object."
 )
 
 
@@ -139,17 +146,18 @@ def remember_response(ctx, payload, translations):
         return
     if not isinstance(data, dict):
         return
+    if getattr(ctx, 'mangat_address_evidence', None):
+        raw_repairs = data.get('address_repairs')
+        if isinstance(raw_repairs, list):
+            ctx.mangat_address_repairs = raw_repairs[:MAX_IMAGE_CHECKS]
+        return
     items = data.get('translations')
     if isinstance(items, list) and any(isinstance(item, dict) and 'id' in item for item in items):
         if any(not isinstance(item, dict) or str(item.get('id')) != str(index)
                for index, item in enumerate(items, 1)):
             return
     texts = getattr(ctx, 'mangat_address_source', None) or []
-    if getattr(ctx, 'mangat_address_evidence', None):
-        raw_repairs = data.get('address_repairs')
-        if isinstance(raw_repairs, list):
-            ctx.mangat_address_repairs = raw_repairs[:MAX_IMAGE_CHECKS]
-    elif getattr(ctx, 'mangat_address_visual', False):
+    if getattr(ctx, 'mangat_address_visual', False):
         ctx.mangat_address_requests = checked_image_requests(data.get('address_image_requests'), len(texts))
 
     notes = data.get('address_decisions')
@@ -186,9 +194,13 @@ def checked_image_requests(raw_requests, count):
 
 
 def visual_review_candidates(pages, decisions, translations):
+    gratitude = {}
     candidates = {}
     for page in pages:
         for position, (index, source) in enumerate(zip(page['text_order'], page['original_texts'])):
+            if GRATITUDE_REPLY.search(source) and GRATITUDE_FORMS.search(translations[index - 1]):
+                gratitude[index] = 'previous'
+                continue
             note = decisions.get(index)
             forms = (_key(note['self']), _key(note['address'])) if note else ()
             if forms in RANK_MISMATCHES:
@@ -196,7 +208,7 @@ def visual_review_candidates(pages, decisions, translations):
             if (position < 2 and OPENING_REPLY.search(source) and REPLY_ADDRESS.search(source)
                     and re.search(r'\bcậu\b(?!\s+ấy\b)', translations[index - 1], re.I)):
                 candidates[index] = 'previous'
-    return candidates
+    return gratitude | candidates
 
 
 def checked_image_repairs(raw_repairs, eligible, original):

@@ -19,6 +19,7 @@ jobs:
       - run: |
           for script in runtime/mangat_extension/*.js; do node --check "$script"; done
           python3 -m json.tool runtime/mangat_extension/manifest.json >/dev/null
+          node --test runtime/test/test_mangat_web_batch*.cjs
 
   runtime:
     runs-on: windows-latest

@@ -64,6 +64,7 @@ class ReaderUITests(unittest.TestCase):
                               VALUES (?,'work',?,'ja','Fixture',?)""", (chapter, chapter, json.dumps(paths)))
 
         window = QWidget()
+        window._switch_main_page = Mock()
         self.addCleanup(self.close_window, window)
         logic = ReaderLogic(window)
         logic.config_service = logic
@@ -93,6 +94,55 @@ class ReaderUITests(unittest.TestCase):
             motion = self.reader.reader_panel.motion
             motion.setCurrentTime(motion.duration())
         self.app.processEvents()
+
+    def test_page_tools_open_from_the_heading_and_keep_translation_accessible(self):
+        reader = self.reader
+        self.assertFalse(reader.page_tools.isVisible())
+        self.assertFalse(reader.art_repair_button.isVisible())
+        self.assertTrue(reader.translate_button.isVisible())
+        header = reader.page_tools_toggle
+        QTest.mouseClick(header, Qt.MouseButton.LeftButton, pos=QPoint(24, header.height() // 2))
+        reader.page_tools.motion.setCurrentTime(reader.page_tools.motion.duration())
+        self.assertTrue(reader.art_repair_button.isVisible())
+        self.assertTrue(reader.lettering.toggle.isVisible())
+        self.assertTrue(reader.text_button.isVisible())
+        self.assertFalse(reader.text_button.isEnabled())
+        self.click("Cấu hình API")
+        reader.window._switch_main_page.assert_called_once_with("env")
+        with mangat_store.database() as db:
+            db.execute("INSERT INTO translations VALUES ('1','VIN',0,?)", (reader.pages[0],))
+        reader.refresh_versions()
+        reader.version.setCurrentIndex(reader.version.findData("VIN"))
+        self.assertTrue(reader.text_button.isEnabled())
+        self.assertTrue(reader.settings.value("pageToolsOpen", type=bool))
+        reader.translation_toggle.click()
+        reader.translation_tools.motion.setCurrentTime(reader.translation_tools.motion.duration())
+        self.assertTrue(reader.art_repair_button.isVisible())
+        self.assertTrue(reader.version.isVisible())
+        header.setFocus()
+        QTest.keyClick(header, Qt.Key.Key_Space)
+        reader.page_tools.motion.setCurrentTime(reader.page_tools.motion.duration())
+        self.assertFalse(reader.art_repair_button.isVisible())
+        self.assertFalse(reader.settings.value("pageToolsOpen", type=bool))
+
+    def test_translation_page_exposes_preserved_art_notes(self):
+        reader = self.reader
+        image = Path(reader.pages[0])
+        image.with_suffix(".lettering.json").write_text(json.dumps({"regions": [
+            {"target_lang": "VIN", "reader_layout_fallback": {"text": "Ha ha!"}},
+        ]}), encoding="utf-8")
+        with mangat_store.database() as db:
+            db.execute("INSERT INTO translations VALUES ('1','VIN',0,?)", (str(image),))
+        reader.refresh_versions()
+        reader.version.setCurrentIndex(reader.version.findData("VIN"))
+        self.assertTrue(reader.text_button.isEnabled())
+        with patch("PyQt6.QtWidgets.QDialog.exec", return_value=0), patch.object(
+            mangat_library.TextEdit, "setPlainText"
+        ) as show_text:
+            reader.open_reference_text()
+        self.assertIn("Ha ha!", show_text.call_args.args[-1])
+        reader.show_page(1)
+        self.assertFalse(reader.text_button.isEnabled())
 
     def test_pasted_manga_plus_link_opens_official_site_without_queuing(self):
         reader = self.reader
@@ -159,6 +209,8 @@ class ReaderUITests(unittest.TestCase):
                     return
             self.fail(f"Lettering never reached {phase}: {reader.lettering.hint.text()}")
 
+        reader.page_tools_toggle.click()
+        reader.page_tools.motion.setCurrentTime(reader.page_tools.motion.duration())
         with patch("desktop_qt_ui.ui.mangat_lettering_view.EglWave.available", return_value=False):
             self.click("Sửa kiểu chữ")
             wait_for("fallback_wave")
@@ -531,6 +583,46 @@ class ReaderUITests(unittest.TestCase):
         self.assertFalse(view.import_placeholder.isVisible())
         self.assertFalse(view.import_mosaic.timer.isActive())
         self.assertEqual(reader.status.text(), "Import failed")
+
+    def test_browser_import_card_appears_before_a_chapter_is_saved(self):
+        from desktop_qt_ui.mangat_browser_capture import save_capture_progress, stop_capture_progress
+
+        reader = self.reader
+        reader.tabs.setCurrentIndex(0)
+        reader.show_series_list()
+        view = reader.catalog
+        capture = "44444444-4444-4444-4444-444444444444"
+        work = "local-work-tab-fixture"
+        save_capture_progress(capture, work)
+        reader.poll_jobs()
+        self.assertTrue(view.import_placeholder.isVisible())
+        self.assertTrue(view.import_mosaic.timer.isActive())
+        self.assertEqual(view.import_mosaic.notice.text(), "Đang nhập truyện…")
+        self.assertIsNone(reader.future)
+
+        save_capture_progress(capture, work, 2, 5)
+        reader.poll_jobs()
+        self.assertEqual(view.import_mosaic.notice.text(), "Đang tải 2/5 trang")
+        stop_capture_progress(capture)
+        reader.poll_jobs()
+        self.assertFalse(view.import_placeholder.isVisible())
+        self.assertFalse(view.import_mosaic.timer.isActive())
+
+        save_capture_progress(capture, work)
+        reader.poll_jobs()
+        with mangat_store.database() as db:
+            db.execute("INSERT INTO works (id,title) VALUES (?,'Browser fixture')", (work,))
+            db.execute("INSERT INTO chapters (id,work) VALUES ('browser-fixture',?)", (work,))
+            db.execute("INSERT INTO inbox (kind,item,role) VALUES ('browser','browser-fixture','download')")
+        stop_capture_progress(capture)
+        future = Future()
+        with patch.object(reader.executor, "submit", return_value=future):
+            reader.poll_jobs()
+        future.set_result(work)
+        reader.poll_jobs()
+        self.assertTrue(view.import_mosaic.revealing)
+        self.assertEqual(view.import_mosaic.parentWidget().work_id, work)
+        self.assertFalse(view.import_placeholder.isVisible())
 
     def test_quick_controls_settings_and_reopening(self):
         reader = self.reader
@@ -1416,6 +1508,39 @@ class ReaderUITests(unittest.TestCase):
         reader.logic.start_library_translation.assert_not_called()
         self.assertEqual(reader.version.currentData(), "VIN")
         self.assertIn("Đã dịch đủ 5 trang", reader.status.text())
+
+    def test_finished_chapter_is_reviewed_before_queuing_memory(self):
+        from desktop_qt_ui.mangat_review import ReviewResult
+        from manga_translator.config import Config, Translator
+
+        reader = self.reader
+        config = Config()
+        config.translator.translator = Translator.openai_hq
+        reader.logic.get_config = lambda: config
+        reader.logic.start_library_translation = Mock(return_value=True)
+        reader.logic.state_manager = Mock()
+        reader.logic.state_manager.is_translating.return_value = False
+        reader.logic.state_manager.get_status_message.return_value = "Done"
+        reader.target.setCurrentIndex(reader.target.findData("VIN"))
+        review = Future()
+        with (patch.object(mangat_library.continuation, "continuation_context", return_value=[]),
+              patch.object(mangat_library, "lettering_metadata_path", return_value="fixture.json"),
+              patch.object(reader.analysis_executor, "submit", return_value=review)):
+            reader.translate()
+            output = reader.active_translation[3]
+            for index in range(len(reader.pages)):
+                self.save_translated_page(output, index)
+            reader.poll_jobs()
+            self.assertIs(reader.chapter_review[0], review)
+            with mangat_store.database() as db:
+                self.assertIsNone(db.execute("SELECT revision FROM chapter_memory_jobs").fetchone())
+            review.set_result(ReviewResult(repaired=2))
+            reader.poll_jobs()
+
+        self.assertIsNone(reader.chapter_review)
+        self.assertIn("Đã sửa 2 vùng chữ", reader.status.text())
+        with mangat_store.database() as db:
+            self.assertEqual(db.execute("SELECT revision FROM chapter_memory_jobs").fetchone()[0], output.name)
 
     def test_continuous_translation_waits_for_memory_and_resumes_later_chapters_in_background(self):
         reader = self.reader

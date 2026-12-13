@@ -6,9 +6,13 @@ import filecmp
 import hashlib
 import json
 import re
+import sqlite3
+import time
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 if __package__:
     from . import mangat_store as store
@@ -157,9 +161,7 @@ def cache_cover(encoded, work):
         return None
 
 
-def receive(request, read, reply):
-    from PIL import Image
-
+def capture_source(request):
     mode = request.get("mode", "mangadex")
     series_url = ""
     if mode == "rendered":
@@ -177,6 +179,57 @@ def receive(request, read, reply):
         source_url = f"https://mangadex.org/chapter/{edition_key}"
     else:
         raise ValueError("Chế độ gửi ảnh không hợp lệ.")
+    return edition_key, source_url, series_url
+
+
+def capture_work(request, edition_key, source_url, series_url):
+    work_key = "series:" + series_url if series_url else edition_key
+    comix = comix_series(source_url) if request.get("mode") == "rendered" else None
+    if comix:
+        work_key = f"comix:{comix[0]}"
+    edition = hashlib.sha256(work_key.encode()).hexdigest()[:20]
+    return "local-work-tab-" + edition
+
+
+def save_capture_progress(capture, work, completed=0, total=0):
+    now = int(time.time())
+    with store.database() as db:
+        db.execute("DELETE FROM browser_capture_progress WHERE expires <= ?", (now,))
+        db.execute("""
+            INSERT INTO browser_capture_progress VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET work=excluded.work, completed=excluded.completed,
+                total=excluded.total, expires=excluded.expires
+        """, (capture, work, completed, total, now + 600))
+
+
+def stop_capture_progress(capture):
+    with store.database() as db:
+        db.execute("DELETE FROM browser_capture_progress WHERE id=?", (capture,))
+
+
+def start_capture_progress(request):
+    capture = store.identifier(request.get("captureId"))
+    save_capture_progress(capture, capture_work(request, *capture_source(request)))
+
+
+@contextmanager
+def capture_progress(capture, work, count):
+    save_capture_progress(capture, work, 0, count)
+    try:
+        yield
+    finally:
+        # A failed cleanup must not hide the transfer result. The entry expires.
+        with suppress(OSError, sqlite3.Error):
+            stop_capture_progress(capture)
+
+
+def receive(request, read, reply):
+    from PIL import Image
+
+    edition_key, source_url, series_url = capture_source(request)
+    work = capture_work(request, edition_key, source_url, series_url)
+    capture = store.identifier(request["captureId"]) if "captureId" in request else str(uuid4())
+    mode = request.get("mode", "mangadex")
     count = request.get("count")
     if type(count) is not int or not 1 <= count <= MAX_PAGES:
         raise ValueError("Mỗi lần nhập cần từ 1 đến 100 ảnh.")
@@ -187,7 +240,7 @@ def receive(request, read, reply):
     numbers, names, seen = [], [], set()
     chapter_hash = None
 
-    with TemporaryDirectory(prefix=".incoming-", dir=root) as staging:
+    with capture_progress(capture, work, count), TemporaryDirectory(prefix=".incoming-", dir=root) as staging:
         folder = Path(staging)
         reply({"ok": True})
         for index in range(1, count + 1):
@@ -237,6 +290,7 @@ def receive(request, read, reply):
             names.append(target.name)
             numbers.append(number)
             digest.update(f":{page_size}:{number}:".encode())
+            save_capture_progress(capture, work, index, count)
             reply({"ok": True})
 
         finish = read()
@@ -260,14 +314,10 @@ def receive(request, read, reply):
 
 
 def register_capture(request, edition_key, source_url, identity, pages, numbers, series_url="", *, cover_data=None):
+    work = capture_work(request, edition_key, source_url, series_url)
     comix = comix_series(source_url) if request.get("mode") == "rendered" else None
     if comix:
         comix_id, series_url = comix
-        work_key = "comix:" + comix_id
-    else:
-        work_key = "series:" + series_url if series_url else edition_key
-    edition = hashlib.sha256(work_key.encode()).hexdigest()[:20]
-    work = "local-work-tab-" + edition
     chapter = "local-tab-" + identity[:24]
     name = field(request, "title", 400)
     number = field(request, "chapter", 40)

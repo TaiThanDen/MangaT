@@ -127,3 +127,25 @@ jobs:
           path: ${{ runner.temp }}/mangat-release/MangaT-Setup-x64.exe
           if-no-files-found: error
           compression-level: 0
+
+  draft-release:
+    if: github.ref_type == 'tag'
+    needs: [ubuntu, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Prepare a draft with verified installers
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum MangaT-Setup-x64.exe mangat_amd64.deb MangaT-Chrome.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "MangaT $GITHUB_REF_NAME" --notes "" \
+            MangaT-Setup-x64.exe mangat_amd64.deb MangaT-Chrome.zip SHA256SUMS.txt

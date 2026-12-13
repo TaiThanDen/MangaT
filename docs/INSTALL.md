@@ -4,7 +4,7 @@
 
 ## Cài từ GitHub Releases
 
-Tải bộ cài CPU từ [MangaT Releases](https://github.com/TaiThanDen/MangaT/releases/latest) và dùng [tiện ích Chrome mới](https://github.com/TaiThanDen/MangaT/releases/tag/chrome-v0.2.2).
+Tải bộ cài CPU từ [MangaT Releases](https://github.com/TaiThanDen/MangaT/releases/latest) và dùng [tiện ích Chrome mới](https://github.com/TaiThanDen/MangaT/releases/latest/download/MangaT-Chrome.zip).
 
 - **Windows 11 x64** · mở `MangaT-Setup-x64.exe`. Mở MangaT từ Start Menu hoặc shortcut Desktop.
 - **Ubuntu Desktop x64** · chạy `sudo apt install ./mangat_amd64.deb` từ thư mục tải rồi mở MangaT trong danh sách ứng dụng.
@@ -19,6 +19,10 @@ Với bản cài có trình cập nhật, MangaT kiểm tra bản phát hành �
 Để bắt đầu dùng chức năng này trên máy đang có bản cũ, cài một lần bản MangaT đầu tiên có nút **Cập nhật ngay** từ [MangaT Releases](https://github.com/TaiThanDen/MangaT/releases). Các bản cài từ mã nguồn và bộ cài thiếu thông tin xác minh sẽ hiện **Mở trang phát hành**.
 
 Các bước bên dưới dành cho bản cài từ mã nguồn.
+
+### Chuyển cấu hình từ bản chạy mã nguồn sang bộ cài Ubuntu
+
+Hai cách cài có thư mục cấu hình riêng. Nếu bản cài hỗ trợ nhập cấu hình, đóng mọi cửa sổ MangaT rồi chạy `mangat --import-settings /đường/dẫn/đến/runtime-cũ` trong Terminal. Lệnh nhập cấu hình, từ điển, hồ sơ API và tệp `.env` từ thư mục bạn chọn. Các tệp của bản cài sắp bị ghi đè được sao lưu trong thư mục dữ liệu cục bộ có quyền truy cập giới hạn. Mở lại MangaT để dùng cấu hình đã nhập.
 
 ## 1. Chuẩn bị
 
@@ -95,7 +99,6 @@ Thay đường dẫn `cd` nếu bạn cài ở vị trí khác. Lệnh ghi cấu
 ## 5. Thư viện SQLite và kho embedding
 
 Trong bản có bước **Thêm ngữ cảnh bản dịch** khi mở lần đầu, chọn **Cài embedding** để tải kho tương thích và cài Qwen cục bộ khi cần. Kho và model tải khoảng 2,5 GB nếu cài cả hai. MangaT kiểm tra SHA-256 của gói kho và trọng số, lưu chúng trong thư mục dữ liệu embedding của người dùng, rồi tự nhận khi dịch trong Reader. Nếu đã có kho tương thích hoặc kết nối embedding được cấu hình, app dùng lại phần đó. Có thể bỏ qua và cấu hình thủ công theo hướng dẫn dưới đây.
-
 
 | Dữ liệu | Cách dùng |
 | --- | --- |

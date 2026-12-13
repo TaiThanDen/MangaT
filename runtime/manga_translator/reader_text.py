@@ -409,15 +409,27 @@ def flat_dialogue_cleanup(image, mask, bubbles, regions):
     """Remove isolated glyphs on flat paper without sampling the panel border."""
     gray = cv2.cvtColor(image[:, :, :3], cv2.COLOR_RGB2GRAY)
     base = image.copy()
-    remaining = mask.copy()
+    remaining = np.zeros_like(mask)
     changed = np.zeros(mask.shape, dtype=bool)
     assigned = {}
+    protected = np.zeros_like(mask)
     for region in regions:
-        owner = bubbles.owner(region.lines)
+        owner = bubbles.owner(region.lines) if bubbles is not None and len(region.lines) else 0
         if owner:
             assigned.setdefault(owner, []).extend(region.lines)
+        else:
+            cx, cy = region.center
+            region.reader_layout_fallback = {
+                'reason': 'outside_balloon', 'x': float(cx / image.shape[1]),
+                'y': float(cy / image.shape[0]),
+                'text': region.translation_pre_layout or region.translation,
+            }
+            if len(region.lines):
+                cv2.fillPoly(protected, np.rint(region.lines).astype(np.int32), 1)
     for owner, polygons in assigned.items():
         (x, y), sl, inside = bubbles.crop(owner)
+        inside = inside & (protected[sl] == 0)
+        remaining[sl][inside] = mask[sl][inside]
         padded = cv2.erode(
             inside.astype(np.uint8), np.ones((7, 7), np.uint8),
             borderType=cv2.BORDER_CONSTANT, borderValue=0,

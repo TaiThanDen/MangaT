@@ -2758,7 +2758,8 @@ def _fit_reader_lettering(img, region, points, config, unwrapped, safe, x, y, ty
     original_text, original_rich = region.translation, region.translation_rich
     original_size = region.font_size
     fixed = _resolve_configured_fixed_font_size(config)
-    floor = max(12, math.ceil(min(img.shape[:2]) / 80))
+    configured_minimum = _resolve_configured_min_font_size(config)
+    floor = max(12, math.ceil(min(img.shape[:2]) / 80), configured_minimum)
     cap = min(round(max(typical * 1.17, region.original_font_size * 1.34)), int(h * .92))
     if fixed > 0:
         floor = cap = fixed
@@ -2834,7 +2835,12 @@ def _fit_reader_lettering(img, region, points, config, unwrapped, safe, x, y, ty
             if result is not None:
                 return result
         if can_wrap:
-            for size in range(cap, floor - 1, -1):
+            # Narrow balloons can fit the full dialogue just below the preferred
+            # page size. Keep the search bounded and honor explicit font limits.
+            compact_floor = floor
+            if fixed <= 0:
+                compact_floor = max(math.ceil(floor * .75), configured_minimum)
+            for size in range(cap, compact_floor - 1, -1):
                 for width in widths:
                     result = try_size(size, width, max(.80, line_spacing * .90))
                     if result is not None:

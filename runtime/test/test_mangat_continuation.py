@@ -404,7 +404,7 @@ class ContinuationTest(unittest.TestCase):
             response = ['Rewrite everything.', 'Change an unrelated bubble.']
             reader_address.remember_response(ctx, json.dumps({'address_repairs': [
                 draft_note, dict(draft_note, id=2)
-            ]}), response)
+            ]}), [])
             ctx.mangat_address_image_sent = True
             return response
 
@@ -414,6 +414,49 @@ class ContinuationTest(unittest.TestCase):
         self.assertEqual(result, ['Tôi mừng vì ngài đã đến.', original[1]])
         self.assertEqual(regions[0].mangat_address_decision['speaker'], 'Phụ tá')
         self.assertEqual(ctx.mangat_address_evidence, [])
+        provider._translate.assert_awaited_once()
+
+    def test_reader_prioritizes_gratitude_reply_and_applies_two_role_swaps(self):
+        from PIL import Image
+        from manga_translator import reader_address
+        from manga_translator.config import Config
+        from manga_translator.manga_translator import MangaTranslator
+        from manga_translator.translators.none import NoneTranslator
+        from manga_translator.utils import Context
+
+        source = ['This gift is for you.', 'How did you bring it here?',
+                  'T-THANK YOU, IM SO HAPPY...', 'There is another gift.']
+        draft = ['Quà này em tặng anh.', 'Em mang đến đây thế nào?',
+                 'C-Cảm ơn anh, em vui lắm...', 'Còn một món nữa.']
+        regions = [SimpleNamespace(xyxy=(110, 40, 170, 75)) for _ in source]
+        batch = [{'image': Image.new('RGB', (200, 300)), 'original_texts': source,
+                  'text_order': [1, 2, 3, 4], 'text_regions': regions}]
+        wrong = dict(speaker='Hoa', listener='An', scene='gift', self='em', address='anh')
+        ctx = Context(mangat_address_enabled=True, mangat_address_visual=True,
+                      mangat_address_history=[], mangat_address_reply={1: wrong, 3: wrong},
+                      mangat_address_requests={1: 'panel', 2: 'panel', 4: 'panel'},
+                      high_quality_batch_data=batch,
+                      config=Config(translator={'mangat_page_continuity': True}))
+
+        async def review(*_):
+            self.assertIn('bubble 3 at', ctx.mangat_address_evidence[0]['description'])
+            self.assertIn('preceding bubble 2', ctx.mangat_address_evidence[-1]['description'])
+            provider = NoneTranslator()
+            self.assertNotIn('All texts to translate', provider._build_user_prompt_for_hq(batch, ctx))
+            self.assertIn('Return only the review object.', provider._build_system_prompt('ENG', 'VIN', ctx=ctx))
+            reader_address.remember_response(ctx, json.dumps({'address_repairs': [
+                dict(id=3, speaker='An', listener='Hoa', scene='gift', self='anh', address='em',
+                     edits=[{'from': 'anh', 'to': 'em'}, {'from': 'em', 'to': 'anh'}]),
+            ]}), [])
+            ctx.mangat_address_image_sent = True
+            return []
+
+        provider = Mock(_translate=AsyncMock(side_effect=review))
+        result = asyncio.run(MangaTranslator._review_reader_address(
+            Mock(), provider, ('ENG', 'VIN', source, ctx), list(draft), regions))
+        self.assertEqual(result, [*draft[:2], 'C-Cảm ơn em, anh vui lắm...', draft[3]])
+        self.assertEqual(regions[2].mangat_address_decision['speaker'], 'An')
+        self.assertEqual(regions[2].mangat_address_decision['listener'], 'Hoa')
         provider._translate.assert_awaited_once()
 
     def test_address_image_repair_rejects_ambiguous_and_non_address_edits(self):
