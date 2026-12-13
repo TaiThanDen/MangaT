@@ -4,7 +4,7 @@ MangaT includes a Qt desktop prototype, the Chrome companion and native host und
 
 ## Current state
 
-MangaT is documentation-first with a separate Qt Prototype. This repository contains project documents, a Linux source installer and standalone research utilities. The app, Chrome companion and native host are published as source in the [runtime fork](https://github.com/TaiThanDen/manga-translator-ui). Follow the [installation guide](../INSTALL.md) for the pinned Linux build. It uses a local SQLite library and supports configured providers. The [v3.0.5 beta](https://github.com/TaiThanDen/MangaT/releases/tag/v3.0.5) includes Windows and Ubuntu CPU installers and an unpacked Chrome extension. A hosted service, default provider, bundled research database and release benchmark are still pending.
+MangaT is documentation-first with a separate Qt Prototype. This repository contains project documents, a Linux source installer and standalone research utilities. The app, Chrome companion and native host are published as source in the [runtime fork](https://github.com/TaiThanDen/manga-translator-ui). Follow the [installation guide](../INSTALL.md) for the pinned Linux build. It uses a local SQLite library and supports configured providers. The [latest GitHub release](https://github.com/TaiThanDen/MangaT/releases/latest) provides Windows and Ubuntu CPU installers and an unpacked Chrome extension. A hosted service, default provider, bundled research database and release benchmark are still pending.
 
 Labels: **Prototype** (code plus partial local evidence), **Proposed**, **Open**. None of these is Implemented.
 
