@@ -1532,6 +1532,8 @@ class ReaderUITests(unittest.TestCase):
                 self.save_translated_page(output, index)
             reader.poll_jobs()
             self.assertIs(reader.chapter_review[0], review)
+            reader.show_chapter_review_progress(reader.chapter_review[1], 2, 5, 1)
+            self.assertIn("2/5 trang", reader.status.text())
             with mangat_store.database() as db:
                 self.assertIsNone(db.execute("SELECT revision FROM chapter_memory_jobs").fetchone())
             review.set_result(ReviewResult(repaired=2))
@@ -1541,6 +1543,37 @@ class ReaderUITests(unittest.TestCase):
         self.assertIn("Đã sửa 2 vùng chữ", reader.status.text())
         with mangat_store.database() as db:
             self.assertEqual(db.execute("SELECT revision FROM chapter_memory_jobs").fetchone()[0], output.name)
+
+    def test_continuous_translation_recovers_unqueued_memory_after_review(self):
+        from desktop_qt_ui.mangat_review import ReviewResult
+        from manga_translator.config import Config
+
+        reader = self.reader
+        reader.logic.get_config = Config
+        reader.continuous_translation.setChecked(True)
+        revision = mangat_library.continuation.snapshot("1", "VIN", [], resume=False)
+        output = mangat_store.library_root() / "translations" / "1" / "VIN" / revision
+        output.mkdir(parents=True)
+        saved = []
+        for index, source in enumerate(reader.pages):
+            destination = output / f"{index}.png"
+            self.assertTrue(QImage(source).save(str(destination)))
+            saved.append(str(destination))
+        with mangat_store.database() as db:
+            db.executemany("INSERT INTO translations VALUES ('1','VIN',?,?)", enumerate(saved))
+        reader.begin_continuous(reader.reader_row, "VIN")
+        review = Future()
+        with (patch.object(reader, "chapter_context", return_value=[]),
+              patch.object(mangat_library, "lettering_metadata_path", return_value="fixture.json"),
+              patch.object(reader.analysis_executor, "submit", return_value=review)):
+            self.assertTrue(reader.start_chapter_review("1", "VIN", "", "openai_hq"))
+        review.set_result(ReviewResult())
+        reader.poll_chapter_review()
+        with mangat_store.database() as db:
+            job = db.execute("SELECT revision,state FROM chapter_memory_jobs WHERE chapter='1'").fetchone()
+        self.assertEqual(job["state"], "pending")
+        self.assertEqual(job["revision"], revision)
+        self.assertEqual(reader.continuous_run.waiting_revision, revision)
 
     def test_continuous_translation_waits_for_memory_and_resumes_later_chapters_in_background(self):
         reader = self.reader
@@ -1573,7 +1606,10 @@ class ReaderUITests(unittest.TestCase):
             self.assertTrue(reader.cancel_button.isEnabled())
             self.assertEqual(reader.logic.start_library_translation.call_count, 1)
 
-            reader.show_page(3)
+            reader.open_chapter("3", page=1)
+            self.assertIn(("3", 1), reader.scroll_translation.effects)
+            self.assertNotIn(("3", 0), reader.queued_reader_pages)
+            reader.open_chapter("1", page=3)
             reader.target.setCurrentIndex(reader.target.findData("ENG"))
             with mangat_store.database() as db:
                 db.execute("UPDATE chapter_memory_jobs SET state='done' WHERE revision=?", (first.name,))

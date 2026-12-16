@@ -85,3 +85,4 @@ Ordinary automatic typesetting and limited source-text cleanup are **not** defer
 - Repository creation does not implement the application or choose/fork a starter by implication.
 
 Changes to status or direction should add rationale/evidence and update the owning document rather than silently overwriting historical assumptions.
+| D-043 | Captured requirement | Remember the source lettering appearance from a confirmed missed-dialogue recovery and use it to guide later OCR scans for the same work. See the [Reader flow](../product/USER_FLOWS.md#missed-dialogue-recovery). |

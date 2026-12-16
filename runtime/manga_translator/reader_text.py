@@ -405,6 +405,51 @@ def accept_padded_ocr(lines, batches, results, threshold):
     return updated
 
 
+def dark_dialogue_room(image, lines):
+    """Find a bounded, flat dark interior around confirmed light lettering."""
+    points = np.rint(lines).astype(np.int32).reshape(-1, 4, 2)
+    if not points.size:
+        return None
+    x, y, w, h = cv2.boundingRect(points.reshape(-1, 2))
+    height, width = image.shape[:2]
+    row_height = float(np.median(np.ptp(points, axis=1)[:, 1]))
+    if min(w, h) < 12 or max(w / width, h / height) > .55:
+        return None
+    pad = max(10, min(48, round(row_height * 1.5)))
+    left, top = max(0, x-pad), max(0, y-pad)
+    right, bottom = min(width, x+w+pad), min(height, y+h+pad)
+    sl = np.s_[top:bottom, left:right]
+    gray = cv2.cvtColor(image[sl], cv2.COLOR_RGB2GRAY)
+    guide = np.zeros(gray.shape, np.uint8)
+    local = points - (left, top)
+    cv2.fillPoly(guide, local, 1)
+    values = gray[guide > 0]
+    if len(values) < 100 or (values < 65).mean() < .60 or (values > 170).mean() < .035:
+        return None
+    edge = max(5, min(27, round(row_height * .85) | 1))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (edge, edge))
+    closed = cv2.morphologyEx((gray < 65).astype(np.uint8), cv2.MORPH_CLOSE, kernel)
+    bubbles = ReaderBalloons(closed)
+    owner = bubbles.owner(local)
+    if not owner:
+        return None
+    inside = bubbles.labels == owner
+    if (gray[inside] < 65).mean() < .79 or np.count_nonzero(inside) < np.count_nonzero(guide):
+        return None
+    return (left, top), sl, inside
+
+
+def add_dark_dialogue_rooms(image, mask, regions):
+    combined = np.zeros(image.shape[:2], np.uint8) if mask is None else (mask > 0).astype(np.uint8) * 255
+    for region in regions:
+        if (region.perspective_quad is None and min(region.fg_colors) >= 165
+                and (room := dark_dialogue_room(image, region.lines))):
+            _, sl, inside = room
+            # Include locally verified interiors missed by the balloon detector.
+            combined[sl] |= inside.astype(np.uint8) * 255
+    return combined
+
+
 def flat_dialogue_cleanup(image, mask, bubbles, regions):
     """Remove isolated glyphs on flat paper without sampling the panel border."""
     gray = cv2.cvtColor(image[:, :, :3], cv2.COLOR_RGB2GRAY)
@@ -441,13 +486,15 @@ def flat_dialogue_cleanup(image, mask, bubbles, regions):
         samples = image[sl][:, :, :3][support & (guide == 0)]
         if len(samples) < 50:
             continue
-        paper = np.rint(np.percentile(samples, 65, axis=0)).astype(np.uint8)
-        if paper.min() < 205 or np.mean(np.max(np.abs(samples.astype(int) - paper), axis=1) <= 10) < .68:
+        dark = np.median(values[padded]) < 70
+        paper = np.rint(np.percentile(samples, 35 if dark else 65, axis=0)).astype(np.uint8)
+        if ((paper.max() > 70 if dark else paper.min() < 205)
+                or np.mean(np.max(np.abs(samples.astype(int) - paper), axis=1) <= 10) < .68):
             continue
 
         # Check connected strokes against the un-eroded image so clipped frame
         # rules cannot become eligible glyph fragments.
-        ink = (values < int(paper.min()) - 22).astype(np.uint8)
+        ink = (values > int(paper.max()) + 22 if dark else values < int(paper.min()) - 22).astype(np.uint8)
         _, labels, stats, _ = cv2.connectedComponentsWithStats(ink)
         seeded = np.unique(labels[(guide > 0) & padded & (ink > 0)])
         border = set(np.unique(labels[~inside]))

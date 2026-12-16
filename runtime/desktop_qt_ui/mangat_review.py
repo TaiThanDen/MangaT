@@ -13,7 +13,7 @@ import numpy as np
 from desktop_qt_ui import mangat_lettering as lettering
 from manga_translator.config import Config, Inpainter, TranslatorChain
 from manga_translator.inpainting import dispatch as inpaint
-from manga_translator.reader_text import ReaderBalloons
+from manga_translator.reader_text import ReaderBalloons, dark_dialogue_room
 from manga_translator.rendering import _fit_reader_lettering, _paste_premultiplied_rgba
 from manga_translator.runtime_paths import get_application_dir
 from manga_translator.utils import Context, build_bubble_mask_from_mangalens_result, detect_bubbles_with_mangalens
@@ -105,7 +105,10 @@ async def _artwork_preview(page, region, config):
         return None
 
     block = lettering._text_block(region)
-    block.original_font_size = max(10, round(float(np.median(np.ptp(lines, axis=1)[:, 1]))))
+    # A narrow source strip can be tagged horizontal even when its OCR box
+    # spans most of the page vertically. Its height is then a bad font estimate.
+    line_height = round(float(np.median(np.ptp(lines, axis=1)[:, 1])))
+    block.original_font_size = max(10, min(line_height, w, h))
     if config.render.font_family:
         block.font_family = config.render.font_family
     fallback = region.data["reader_layout_fallback"]["text"]
@@ -235,15 +238,17 @@ def _segmented_balloon_preview(page, region, config, style, ink):
     return lettering.DialoguePreview(bounds, pixels, background, data)
 
 
-async def review_chapter(chapter, language, pages, config_values, cancelled):
+async def review_chapter(chapter, language, pages, config_values, cancelled, *, on_progress=None):
     """Review indexed pages in order and publish independent, reversible edits."""
     config = Config.model_validate(config_values)
     config.render.font_family = config_values.get("render", {}).get("mangat_reader_font_family") or config.render.font_family
     result = ReviewResult()
     retry_budget = 12
-    for index, source, current in pages:
+    for completed, (index, source, current) in enumerate(pages):
         if cancelled.is_set():
             break
+        if on_progress is not None:
+            on_progress(completed, len(pages), result.repaired)
         try:
             records = lettering.load_lettering_metadata(source, current)["regions"]
         except (KeyError, OSError, ValueError):
@@ -271,7 +276,10 @@ async def review_chapter(chapter, language, pages, config_values, cancelled):
                 if region is None:
                     result.unresolved += 1
                     continue
-                if reason == "artwork":
+                dark_candidate = reason in {"artwork", "balloon"} and min(record.get("fg_colors") or (0,)) >= 165
+                if dark_candidate and dark_dialogue_room(page.source, region.source_lines):
+                    preview = lettering.preview_dialogue(page, region, "white_plain", (245, 245, 245), config=config)
+                elif reason == "artwork":
                     preview = await _artwork_preview(page, region, config)
                 elif reason == "untranslated":
                     source_text = record.get("text") or " ".join(record.get("texts", ()))

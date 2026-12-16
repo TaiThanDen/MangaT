@@ -442,6 +442,35 @@ class BrowserCaptureTests(NativeCase):
             self.assertEqual([row[0] for row in db.execute(
                 "SELECT number FROM chapters WHERE work=? ORDER BY number", (original,))], ["11", "11", "12", "13"])
 
+    def test_manhwabuddy_slash_variants_merge_without_redownloading_saved_chapter(self):
+        import mangat_browser_capture as browser
+
+        series = "https://manhwabuddy.com/manhwa/example"
+        capture, chunk, page, finish = self.capture_frames()
+        page.pop("url")
+
+        def receive(number, series_url):
+            request = dict(capture, mode="rendered", source=f"{series}/chapter-{number}/",
+                           chapter=str(number), seriesSource=series_url, batchCapture=True)
+            with mock.patch.object(native, "write_reply"):
+                return self.run_handle(b"".join(map(frame, (request, chunk, page, finish))))[0]
+
+        with mock.patch.object(browser, "manhwabuddy_series", return_value=""):
+            self.assertEqual(receive(202, series + "/")["pages"], 1)
+            self.assertEqual(receive(226, series)["pages"], 1)
+        with store.database() as db:
+            db.execute("UPDATE chapters SET resume=7 WHERE number='226'")
+            saved = tuple(db.execute("SELECT id, pages, resume FROM chapters WHERE number='226'").fetchone())
+
+        self.assertEqual(receive(226, series + "/")["pages"], 1)
+        self.assertEqual(receive(203, "")["pages"], 1)
+        with store.database() as db:
+            canonical = browser.browser_work_id("series:" + series + "/")
+            self.assertEqual(store.canonical_work(db, browser.browser_work_id("series:" + series)), canonical)
+            self.assertEqual([tuple(row) for row in db.execute("SELECT number, work FROM chapters ORDER BY number")],
+                             [(number, canonical) for number in ("202", "203", "226")])
+            self.assertEqual(tuple(db.execute("SELECT id, pages, resume FROM chapters WHERE number='226'").fetchone()), saved)
+
     def test_comix_import_repairs_split_works_by_source_id_and_keeps_progress(self):
         from desktop_qt_ui.mangat_catalog import read_catalog
 

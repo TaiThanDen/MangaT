@@ -24,6 +24,30 @@ def inputs(tmp_path, count):
     return [(str(path), Config()) for path in paths]
 
 
+def test_reader_parallel_decode_preserves_metadata_order_and_page_errors(tmp_path):
+    worker = worker_with_local_stages([])
+    items = inputs(tmp_path, 4)
+    Image.new('RGBA', (21, 33), (17, 26, 35, 207)).save(items[0][0], dpi=(96, 96))
+    Path(items[1][0]).write_bytes(b'invalid image')
+    in_memory = Image.new('RGB', (18, 24))
+    items.insert(2, (in_memory, Config()))
+
+    sequential, sequential_errors = worker._materialize_batch_inputs(items)
+    parallel, parallel_errors = worker._materialize_batch_inputs(items, decode_workers=10)
+
+    assert [getattr(image, 'name', None) for image, _ in parallel] == [
+        items[0][0], None, items[3][0], items[4][0],
+    ]
+    assert parallel[1][0] is in_memory
+    for (actual, actual_config), (expected, expected_config) in zip(parallel, sequential, strict=True):
+        assert actual_config is expected_config
+        assert (actual.size, actual.mode, actual.info, actual.tobytes()) == (
+            expected.size, expected.mode, expected.info, expected.tobytes(),
+        )
+    assert [ctx.image_name for ctx in parallel_errors] == [items[1][0]]
+    assert parallel_errors[0].translation_error == sequential_errors[0].translation_error
+
+
 def worker_with_local_stages(events):
     worker = MangaTranslator(params={'use_gpu': False, 'save_text': False, 'batch_concurrent': False})
 
@@ -54,6 +78,37 @@ def worker_with_local_stages(events):
 def save_info(tmp_path, revision, **reader):
     return {'output_folder': str(tmp_path / 'translations' / revision), 'format': 'png',
             'overwrite': False, 'reader_resume': reader}
+
+
+def test_reader_png_pipeline_preserves_bytes_publication_order_and_encode_retry(tmp_path):
+    pages = inputs(tmp_path, 5)
+    Image.new('RGBA', (32, 32), (14, 28, 49, 200)).save(pages[1][0], dpi=(120, 120))
+
+    async def translate(text, *args, **kwargs):
+        return ['dịch ' + page for page in text]
+
+    def run(revision, batch_size, *, fail_once=False):
+        worker = worker_with_local_stages([])
+        worker._batch_translate_texts = translate
+        completed = []
+        worker.add_file_completed_hook(lambda ctx: completed.append(Path(ctx.image_name).stem))
+        if fail_once:
+            encode = worker._encode_reader_png
+
+            def encode_with_failure(image, source):
+                if source.mode == 'RGBA':
+                    raise OSError('fixture encoder failure')
+                return encode(image, source)
+
+            worker._encode_reader_png = encode_with_failure
+        results = asyncio.run(worker.translate_batch(pages, batch_size=batch_size,
+                                                     save_info=save_info(tmp_path, revision)))
+        assert all(ctx.success for ctx in results)
+        assert completed == ['01', '02', '03', '04', '05']
+        folder = tmp_path / 'translations' / revision
+        return [(folder / f'{page}.png').read_bytes() for page in completed]
+
+    assert run('parallel', 5) == run('retry', 5, fail_once=True) == run('serial', 1)
 
 
 def test_reader_local_ocr_can_recover_a_line_when_detection_returned_nothing(monkeypatch):

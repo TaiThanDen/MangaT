@@ -130,7 +130,7 @@ def main():
             print(f"Settings imported. Previous installed settings were backed up to {backup}")
             return
         os.chdir(runtime)
-        module = "desktop_qt_ui.mangat_reader_ai" if sys.argv[1:2] == ["--reader-ai"] else "desktop_qt_ui.main"
+        module = {"--reader-ai": "desktop_qt_ui.mangat_reader_ai", "--missed-dialogue": "desktop_qt_ui.mangat_missed_dialogue"}.get(sys.argv[1] if len(sys.argv) > 1 else "", "desktop_qt_ui.main")
         runpy.run_module(module, run_name="__main__")
 
 

@@ -200,6 +200,11 @@ def database():
                 language TEXT NOT NULL, appearance TEXT NOT NULL, style TEXT NOT NULL,
                 PRIMARY KEY(language, appearance)
             );
+            CREATE TABLE IF NOT EXISTS reader_ocr_styles (
+                chapter TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+                page INTEGER NOT NULL, revision TEXT NOT NULL, style TEXT NOT NULL,
+                PRIMARY KEY(chapter, style)
+            );
             CREATE TABLE IF NOT EXISTS memory_sources (
                 memory_id INTEGER PRIMARY KEY REFERENCES memory(id),
                 release_id TEXT NOT NULL REFERENCES chapters(id),

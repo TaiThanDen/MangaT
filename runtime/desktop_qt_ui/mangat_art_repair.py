@@ -76,6 +76,7 @@ def configured_repair_provider(config):
 async def ai_patch(config, provider, source, mask, references, *, clear_mask=None):
     from manga_translator.config import Renderer
     from manga_translator.rendering.model_api_renderer import get_api_renderer
+    from manga_translator.utils.openai_image_interface import ImageEditHTTPError
 
     renderer = get_api_renderer(Renderer(provider))
     x, y, r, b = context_box(mask)
@@ -88,7 +89,25 @@ async def ai_patch(config, provider, source, mask, references, *, clear_mask=Non
             raise ValueError("Hãy cấu hình API ảnh trong Cấu hình API.")
         if Renderer(provider) == Renderer.openai_renderer:
             clear = selection if clear_mask is None else clear_mask[y:b, x:r]
-            result = await _openai_patch(renderer, config, target, selection, clear, reference_images)
+            try:
+                result = await _openai_patch(renderer, config, target, selection, clear, reference_images)
+            except ImageEditHTTPError as error:
+                if not references or error.status_code not in {400, 413, 415, 422, 429, 500, 502, 503, 504}:
+                    raise
+                try:
+                    aligned = match_reference(source, references[0], mask)
+                except ValueError:
+                    raise error from None
+                guided = target.copy()
+                guided.paste(Image.fromarray(aligned[y:b, x:r]), (0, 0), Image.fromarray(clear))
+                if error.status_code == 429:
+                    raise ValueError(
+                        "API ảnh đang giới hạn lượt gọi. Ảnh đối chiếu đã có thể căn với trang này. "
+                        "Bạn có thể dùng Ghép ảnh và vá mép bằng LaMa trong Tùy chọn nâng cao."
+                    ) from error
+                renderer.logger.info("Retrying HTTP %s as an edit of one reference-guided image", error.status_code)
+                result = await _openai_patch(renderer, config, guided, selection, np.zeros_like(clear),
+                                             [], guided=True)
         else:
             if clear_mask is not None:
                 target.paste("white", (0, 0, target.width, target.height),
@@ -101,7 +120,7 @@ async def ai_patch(config, provider, source, mask, references, *, clear_mask=Non
     return restored
 
 
-async def _openai_patch(renderer, config, target, selection, clear, references):
+async def _openai_patch(renderer, config, target, selection, clear, references, *, guided=False):
     from manga_translator.utils.ai_image_preprocess import prepare_square_ai_image, restore_square_ai_image
 
     image, placement = prepare_square_ai_image(target)
@@ -123,6 +142,13 @@ async def _openai_patch(renderer, config, target, selection, clear, references):
         "Avoid straight patch edges, borders, shadows or tonal steps. Preserve framing and lettering. "
         "Redraw the missing features directly and do not hide the opening by extending an adjacent object into it."
     )
+    if guided:
+        prompt = (
+            "Retouch this manga drawing in place. The masked area already contains an aligned ink repair. "
+            "Preserve its shapes and identifying details. Make the existing strokes and shading meet the "
+            "surrounding ink seamlessly. Remove visible patch boundaries, match line weight and paper tone, "
+            "and keep the framing, geometry and unmasked area fixed."
+        )
     if references:
         prompt += (
             " Use later images as visual references for the first image. If a reference shows the same drawing, "

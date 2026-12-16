@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import _bootstrap  # noqa: F401
 import cv2
 import numpy as np
+import pytest
 from PIL import Image
 
 from desktop_qt_ui import mangat_native
@@ -151,10 +152,11 @@ def test_auto_repair_preference_and_source_evidence():
 
 def test_select_repair_and_save_translation(tmp_path):
     from types import SimpleNamespace
-    from PyQt6.QtWidgets import QApplication, QWidget
-    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
+    from PyQt6.QtCore import QPoint, Qt
     from PyQt6.QtTest import QTest
     from desktop_qt_ui.ui import mangat_art_repair as ui
+    from desktop_qt_ui.ui import mangat_lettering_view as view
     import sqlite3
 
     app = QApplication.instance() or QApplication([])
@@ -165,26 +167,105 @@ def test_select_repair_and_save_translation(tmp_path):
     base[35:80,30:70] = 12
     Image.fromarray(src).save(original)
     Image.fromarray(base).save(current)
+    class Canvas(QWidget):
+        def event(self, event):
+            if getattr(self, "repair", None) and self.repair.draw_event(event):
+                return True
+            return super().event(event)
+
     reader = QWidget()
     reader.index, reader.chapter_id, reader.pages = 0, "chapter", [str(original)]
     reader.version = SimpleNamespace(currentData=lambda: "VIN")
     reader.saved_translation_paths = lambda *_: {0:str(current)}
+    reader.fullscreen_escape = Mock()
+    reader.fullscreen_state = None
+    reader.render_page = Mock()
+    reader.reader_panel = QWidget()
+    tools = QVBoxLayout(reader)
+    reader.art_repair_button = QPushButton("Vẽ lại vùng tranh")
+    tools.addWidget(reader.art_repair_button)
+    canvas = Canvas()
+    canvas.setFixedSize(500, 600)
+    tools.addWidget(canvas)
+    reader.lettering_artwork = lambda: (canvas, canvas.rect())
+    reader.show()
     with sqlite3.connect(":memory:") as db:
         db.execute("CREATE TABLE translations(chapter,language,page,path)")
         db.execute("INSERT INTO translations VALUES ('chapter','VIN',0,?)",(str(current),))
-        with patch.object(ui, "database", return_value=db):
-            dialog = ui.Repair(reader)
-            dialog.show()
+        with patch.object(ui, "database", return_value=db), patch.object(ui, "settings_dir", return_value=tmp_path):
+            repair = reader.art_repair = canvas.repair = ui.Repair(reader, tools)
+            repair.overlay.animating = True
+            with patch.object(view.EglWave, "available", return_value=False):
+                repair.start()
+            assert repair.overlay.phase == "fallback_wave"
             app.processEvents()
-            QTest.mouseClick(dialog.canvas, Qt.MouseButton.LeftButton, pos=dialog.canvas.rect().center())
-            assert np.count_nonzero(dialog.mask)==45*40
-            assert dialog.advanced.isHidden()
+            assert repair.overlay.parentWidget() is canvas
+            QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=QPoint(150, 175))
+            QTest.mouseMove(canvas, QPoint(345, 395))
+            QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=QPoint(345, 395))
+            assert np.count_nonzero(repair.mask)==45*40
+            assert repair.advanced.isHidden()
             with patch.object(ui, "configured_repair_provider") as provider:
-                QTest.mouseClick(dialog.auto_button, Qt.MouseButton.LeftButton)
+                QTest.mouseClick(repair.auto_button, Qt.MouseButton.LeftButton)
                 provider.assert_not_called()
-            assert dialog.preview is not None
-            assert "bản nguồn" in dialog.status.text()
-            dialog.save()
+            assert repair.preview is not None
+            assert "bản nguồn" in repair.status.text()
+            assert repair.actions.parentWidget() is canvas
+            assert repair.actions.y() > repair.overlay.target(repair.selection).bottom()
+            assert repair.overlay.phase == "dust"
+            for _ in range(120):
+                if repair.overlay.phase == "review":
+                    break
+                QTest.qWait(25)
+            assert repair.overlay.phase == "review"
+            QTest.mouseClick(repair.save_button, Qt.MouseButton.LeftButton)
+            assert reader.art_repair is None
+            reader.render_page.assert_called_once()
             output = Path(db.execute("SELECT path FROM translations").fetchone()[0])
             assert output != current
             assert np.array_equal(np.array(Image.open(output)), src)
+
+
+
+@pytest.mark.parametrize("status", [400, 500, 503])
+def test_openai_edits_aligned_reference_after_server_error(status):
+    from manga_translator.config import Config
+    from manga_translator.utils.openai_image_interface import ImageEditHTTPError
+
+    image = np.full((90, 120, 3), 235, np.uint8)
+    mask = np.zeros(image.shape[:2], np.uint8)
+    mask[30:50, 40:80] = 255
+    reference = np.full_like(image, 95)
+    renderer = AsyncMock()
+    renderer.logger = Mock()
+    primary_error = ImageEditHTTPError(status, "fixture")
+    request = AsyncMock(side_effect=[primary_error, Image.new("RGB", (120, 90), (95,)*3)])
+    with (patch("manga_translator.rendering.model_api_renderer.get_api_renderer", return_value=renderer),
+          patch("desktop_qt_ui.mangat_art_repair.match_reference", return_value=reference) as align,
+          patch("desktop_qt_ui.mangat_art_repair._openai_patch", new=request)):
+        result = asyncio.run(redraw_with_transition(Config(), "openai_renderer", image, image, mask,
+                                                   [reference], feather=False))
+    align.assert_called_once()
+    first, second = request.await_args_list
+    assert first.args[5]
+    assert not second.args[5] and second.kwargs["guided"]
+    assert second.args[2].getpixel((45, 35)) == (95,)*3
+    assert not second.args[4].any()
+    assert np.array_equal(result[mask == 0], image[mask == 0])
+
+
+def test_openai_reports_quota_without_retrying_the_same_endpoint():
+    from manga_translator.config import Config
+    from manga_translator.utils.openai_image_interface import ImageEditHTTPError
+
+    image = np.full((90, 120, 3), 235, np.uint8)
+    mask = np.zeros(image.shape[:2], np.uint8)
+    mask[30:50, 40:80] = 255
+    renderer = AsyncMock()
+    request = AsyncMock(side_effect=ImageEditHTTPError(429, "fixture"))
+    with (patch("manga_translator.rendering.model_api_renderer.get_api_renderer", return_value=renderer),
+          patch("desktop_qt_ui.mangat_art_repair.match_reference", return_value=image),
+          patch("desktop_qt_ui.mangat_art_repair._openai_patch", new=request)):
+        with pytest.raises(ValueError, match="giới hạn"):
+            asyncio.run(ai_patch(Config(), "openai_renderer", image, mask, [image]))
+    request.assert_awaited_once()

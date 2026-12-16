@@ -28,6 +28,7 @@ COMIX_PATH = re.compile(
     r"/title/([a-z0-9]+)(?:-[a-z0-9-]+)?(?:/(\d+)(?:-chapter-[a-z0-9.,-]+)?)?/?",
     re.I,
 )
+MANHWABUDDY_CHAPTER = re.compile(r"(/manhwa/[^/]+)/chapter-[0-9]+(?:[.,-][0-9]+)?[a-z]?/?", re.I)
 IMAGE_SUFFIXES = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "GIF": ".gif"}
 
 
@@ -161,6 +162,14 @@ def cache_cover(encoded, work):
         return None
 
 
+def manhwabuddy_series(source):
+    parts = urlsplit(source)
+    match = MANHWABUDDY_CHAPTER.fullmatch(parts.path)
+    if parts.scheme == "https" and parts.netloc.lower() == "manhwabuddy.com" and match:
+        return "https://manhwabuddy.com" + match[1] + "/"
+    return ""
+
+
 def capture_source(request):
     mode = request.get("mode", "mangadex")
     series_url = ""
@@ -172,8 +181,11 @@ def capture_source(request):
             chapter_site, series_site = urlsplit(source_url), urlsplit(series_url)
             if (chapter_site.scheme, chapter_site.netloc.lower()) != (series_site.scheme, series_site.netloc.lower()):
                 raise ValueError("Danh sách chương phải nằm trên cùng website với chương.")
-            if not comix_series(source_url):
-                edition_key += "\nseries:" + series_url
+        buddy_series = manhwabuddy_series(source_url)
+        if buddy_series and (not series_url or series_url.rstrip("/") == buddy_series.rstrip("/")):
+            series_url = buddy_series
+        if series_url and not comix_series(source_url):
+            edition_key += "\nseries:" + series_url
     elif mode == "mangadex":
         edition_key = store.identifier(request.get("id"))
         source_url = f"https://mangadex.org/chapter/{edition_key}"
@@ -187,8 +199,18 @@ def capture_work(request, edition_key, source_url, series_url):
     comix = comix_series(source_url) if request.get("mode") == "rendered" else None
     if comix:
         work_key = f"comix:{comix[0]}"
-    edition = hashlib.sha256(work_key.encode()).hexdigest()[:20]
-    return "local-work-tab-" + edition
+    return browser_work_id(work_key)
+
+
+def browser_work_id(key):
+    return "local-work-tab-" + hashlib.sha256(key.encode()).hexdigest()[:20]
+
+
+def merge_manhwabuddy_series(db, series_url, destination):
+    legacy = browser_work_id("series:" + series_url.rstrip("/"))
+    if (store.canonical_work(db, legacy) == legacy and
+            db.execute("SELECT 1 FROM works WHERE id=?", (legacy,)).fetchone()):
+        store.link_work(db, destination, legacy)
 
 
 def save_capture_progress(capture, work, completed=0, total=0):
@@ -235,7 +257,10 @@ def receive(request, read, reply):
         raise ValueError("Mỗi lần nhập cần từ 1 đến 100 ảnh.")
     root = store.library_root() / "browser-captures"
     root.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256(edition_key.encode())
+    digests = [hashlib.sha256(edition_key.encode())]
+    if series_url and series_url == manhwabuddy_series(source_url):
+        # Reuse chapter IDs and saved translations created before URL normalization.
+        digests.append(hashlib.sha256(edition_key.removesuffix("/").encode()))
     total = 0
     numbers, names, seen = [], [], set()
     chapter_hash = None
@@ -259,7 +284,8 @@ def receive(request, read, reply):
                         raise ValueError("Kích thước ảnh hoặc gói dữ liệu không hợp lệ.")
                     if total > MAX_CAPTURE_BYTES:
                         raise ValueError("Ảnh từ tab vượt giới hạn 300 MiB mỗi lần nhập.")
-                    digest.update(chunk)
+                    for digest in digests:
+                        digest.update(chunk)
                     output.write(chunk)
                     reply({"ok": True})
                     frame = read()
@@ -289,14 +315,20 @@ def receive(request, read, reply):
             item.rename(target)
             names.append(target.name)
             numbers.append(number)
-            digest.update(f":{page_size}:{number}:".encode())
+            page_key = f":{page_size}:{number}:".encode()
+            for digest in digests:
+                digest.update(page_key)
             save_capture_progress(capture, work, index, count)
             reply({"ok": True})
 
         finish = read()
         if finish.get("kind") != "finish":
             raise ValueError("Lượt gửi ảnh chưa hoàn tất.")
-        identity = digest.hexdigest()
+        identity = digests[0].hexdigest()
+        if len(digests) > 1:
+            legacy_identity = digests[1].hexdigest()
+            if not (root / identity).exists() and all((root / legacy_identity / name).is_file() for name in names):
+                identity = legacy_identity
         (folder / "capture.json").write_text(json.dumps({
             "source": source_url,
             "chapter": field(request, "chapter", 40),
@@ -343,6 +375,8 @@ def register_capture(request, edition_key, source_url, identity, pages, numbers,
         if comix:
             destination = linked_comix_destination(db, work, comix_id)
         elif series_url:
+            if series_url == manhwabuddy_series(source_url):
+                merge_manhwabuddy_series(db, series_url, work)
             destination = linked_rendered_destination(db, work, source_url, name, number, pages)
         else:
             destination = store.canonical_work(db, work)

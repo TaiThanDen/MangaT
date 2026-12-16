@@ -2,14 +2,15 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+from time import monotonic
+from types import SimpleNamespace
 from uuid import uuid4
 
 import cv2
 import numpy as np
 from PIL import Image
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel,
+from PyQt6.QtCore import QEvent, QObject, QPoint, QPointF, Qt, QTimer
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel,
                              QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 from desktop_qt_ui.mangat_art_repair import (
@@ -19,61 +20,14 @@ from desktop_qt_ui.mangat_art_repair import (
 from desktop_qt_ui.mangat_store import database, settings_dir
 
 
-class Selection(QLabel):
-    def point(self, event):
-        p = event.position()
-        pic = self.pixmap()
-        h, w = self.owner.mask.shape
-        if pic.isNull():
-            return None
-        x = (p.x()-(self.width()-pic.width())/2)*w/pic.width()
-        y = (p.y()-(self.height()-pic.height())/2)*h/pic.height()
-        return (int(x), int(y)) if 0 <= x < w and 0 <= y < h else None
-
-    def mousePressEvent(self, event):
-        point = self.point(event)
-        if point is None or self.owner.future:
-            return
-        self.owner.preview = None
-        self.owner.status.setText("Đã chọn vùng. Bấm Sửa tự động để xử lý.")
-        mode = self.owner.mode.currentIndex()
-        if mode == 0:
-            self.anchor = point
-            self.start_pos = event.position()
-            flood = self.owner.base.copy()
-            area = np.zeros((flood.shape[0]+2, flood.shape[1]+2), np.uint8)
-            cv2.floodFill(flood, area, point, 0, (15,)*3, (15,)*3,
-                          cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE | (255 << 8))
-            self.owner.mask[:] = area[1:-1, 1:-1]
-        else:
-            self.last = point
-            self.stroke(point)
-        self.owner.draw()
-
-    def stroke(self, point):
-        cv2.line(self.owner.mask, self.last, point, 255 if self.owner.mode.currentIndex()==1 else 0,
-                 max(5, min(self.owner.mask.shape)//70))
-        self.last = point
-
-    def mouseMoveEvent(self, event):
-        point = self.point(event)
-        if not event.buttons() or point is None or self.owner.future:
-            return
-        if getattr(self, "last", None) is not None:
-            self.stroke(point)
-        elif getattr(self, "anchor", None) is not None and (event.position()-self.start_pos).manhattanLength() >= 5:
-            self.owner.mask.fill(0)
-            cv2.rectangle(self.owner.mask, self.anchor, point, 255, cv2.FILLED)
-        else:
-            return
-        self.owner.draw()
-
-    def mouseReleaseEvent(self, event):
-        self.last = self.anchor = None
+from desktop_qt_ui.ui.mangat_import_mosaic import REVEAL_MS
+from desktop_qt_ui.ui.mangat_lettering_view import (
+    DUST_SECONDS, FALLBACK_WAVE_SECONDS, LetteringOverlay, _image, place_region_actions,
+)
 
 
-class Repair(QDialog):
-    def __init__(self, reader):
+class Repair(QObject):
+    def __init__(self, reader, tools):
         super().__init__(reader)
         self.reader = reader
         self.index = reader.index
@@ -89,13 +43,16 @@ class Repair(QDialog):
         self.completion = self.show_patch
         self.job = uuid4().hex
         self.pool = ThreadPoolExecutor(max_workers=1)
-        self.setWindowTitle("Vẽ lại vùng tranh")
-        layout = QVBoxLayout(self)
-        self.canvas = Selection()
-        self.canvas.owner = self
-        self.canvas.setFixedSize(680, 580)
-        self.canvas.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self.canvas)
+        self.anchor = self.last = self.selection = None
+        self.pending_reveal = False
+        self.closed = False
+        viewport, _ = reader.lettering_artwork()
+        self.overlay = LetteringOverlay(viewport, SimpleNamespace(translated=self.base, regions=()))
+        self.overlay.choosing_destination = True
+        self.panel = QWidget()
+        layout = QVBoxLayout(self.panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        tools.insertWidget(tools.indexOf(reader.art_repair_button) + 1, self.panel)
         self.status = QLabel("Bấm vào vùng hỏng hoặc kéo để khoanh vùng.")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -116,11 +73,14 @@ class Repair(QDialog):
                 buttons.append(control)
             return buttons
 
-        self.auto_button, self.before_button, self.save_button = row(layout, [
+        self.actions = QWidget(viewport)
+        actions_layout = QVBoxLayout(self.actions)
+        actions_layout.setContentsMargins(0, 0, 0, 0)
+        self.auto_button, self.before_button, self.save_button, self.cancel_button = row(actions_layout, [
             ("Sửa tự động", self.repair_automatically),
-            ("Xem trước khi sửa", self.before), ("Áp dụng", self.save),
+            ("Ảnh trước khi sửa", self.before), ("Xác nhận", self.save), ("Hủy", self.cancel),
         ])
-        self.auto_button.setDefault(True)
+        self.actions.hide()
 
         advanced_toggle = QPushButton("Tùy chọn nâng cao")
         advanced_toggle.setCheckable(True)
@@ -153,64 +113,219 @@ class Repair(QDialog):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(500)
+        self.animation = QTimer(self, interval=16)
+        self.animation.timeout.connect(self.animate)
+        self.refresh_actions()
+
+    @property
+    def key(self):
+        return self.chapter, self.language, self.index, self.old
+
+    def start(self):
+        self.panel.show()
+        tools = getattr(self.reader, "reader_tools", None)
+        if tools is not None:
+            QTimer.singleShot(0, lambda: not self.closed and tools.ensureWidgetVisible(self.status, 0, 8))
+        self.sync()
+        if self.overlay.isVisible():
+            self.overlay.begin()
+            self.animation.start()
+
+    def sync(self):
+        viewport, bounds = self.reader.lettering_artwork()
+        if bounds.isEmpty() or not bounds.intersects(viewport.rect()):
+            self.overlay.hide()
+        else:
+            self.overlay.place(viewport, bounds)
+        self.place_actions()
+
+    def place_actions(self):
+        overlay = self.overlay
+        if self.selection is None or not overlay.isVisible() or self.anchor is not None or self.last is not None:
+            self.actions.hide()
+            return
+        viewport = overlay.parentWidget()
+        available = viewport.rect().adjusted(8, 8, -8, -12)
+        panel = self.reader.reader_panel
+        if panel.isVisible() and panel.is_open:
+            available.setRight(min(available.right(), viewport.mapFromGlobal(panel.mapToGlobal(QPoint())).x()-8))
+        place_region_actions(self.actions, viewport, available, overlay.target(self.selection).toAlignedRect())
+
+    def draw_event(self, event):
+        kind = event.type()
+        press = kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick)
+        release = kind == QEvent.Type.MouseButtonRelease
+        move = kind == QEvent.Type.MouseMove and (self.anchor is not None or self.last is not None)
+        if not (move or ((press or release) and event.button() == Qt.MouseButton.LeftButton)):
+            return False
+        if self.future or self.overlay.phase in {"dust", "loading", "reveal"}:
+            return True
+        overlay = self.overlay
+        pos = overlay.mapFromGlobal(event.globalPosition().toPoint())
+        bounds = overlay.bounds
+        if bounds.isEmpty() or (press and not bounds.contains(QPointF(pos))):
+            return True
+        if press and overlay.phase in {"wave", "fallback_wave"}:
+            overlay.close_wave()
+            overlay.transition("pick")
+        height, width = self.mask.shape
+        x = max(0, min(width-1, int((pos.x()-bounds.x())*width/bounds.width())))
+        y = max(0, min(height-1, int((pos.y()-bounds.y())*height/bounds.height())))
+        point = x, y
+        mode = self.mode.currentIndex()
+        if press:
+            self.preview = None
+            self.actions.hide()
+            if mode == 0:
+                self.anchor = point
+                area = np.zeros((height+2, width+2), np.uint8)
+                cv2.floodFill(self.base, area, point, 0, (15,)*3, (15,)*3,
+                              cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE | (255 << 8))
+                self.mask[:] = area[1:-1, 1:-1]
+            else:
+                self.last = point
+                self.stroke(point, mode)
+        elif self.anchor is not None and point != self.anchor:
+            self.mask.fill(0)
+            cv2.rectangle(self.mask, self.anchor, point, 255, cv2.FILLED)
+        elif self.last is not None:
+            self.stroke(point, mode)
+        if release:
+            self.anchor = self.last = None
+            self.status.setText("Đã chọn vùng. Bấm Sửa tự động để xử lý.")
         self.draw()
+        return True
+
+    def stroke(self, point, mode):
+        cv2.line(self.mask, self.last, point, 255 if mode == 1 else 0, max(5, min(self.mask.shape)//70))
+        self.last = point
 
     def toggle_advanced(self, expanded):
         self.advanced.setVisible(expanded)
         if not expanded:
             self.mode.setCurrentIndex(0)
-            self.adjustSize()
+
 
     def refresh_actions(self):
-        busy = self.future is not None
+        busy = self.future is not None or self.overlay.phase in {"dust", "loading", "reveal"}
+        ready = self.preview is not None and not busy
         self.progress.setVisible(busy)
-        self.auto_button.setEnabled(not busy and bool(self.mask.any()))
-        self.before_button.setVisible(self.preview is not None)
-        self.save_button.setVisible(self.preview is not None)
-        self.before_button.setEnabled(not busy)
-        self.save_button.setEnabled(not busy)
+        self.auto_button.setEnabled(not busy and self.selection is not None)
+        self.before_button.setVisible(ready)
+        self.save_button.setVisible(ready)
         self.advanced.setEnabled(not busy)
+        self.place_actions()
 
     def draw(self):
+        x, y, w, h = cv2.boundingRect(self.mask)
+        self.selection = (x, y, x+w, y+h) if w else None
+        self.overlay.active = None
+        self.overlay.drawing_action = "target" if w else None
+        self.overlay.outline = [(x, y), (x+w, y), (x+w, y+h), (x, y+h)] if w else []
+        self.overlay.transition("pick")
         self.refresh_actions()
-        image = self.preview
-        if image is None:
-            image = self.base.copy()
-            if self.mask.any():
-                image[self.mask == 0] //= 2
-        h, w = image.shape[:2]
-        pix = QPixmap.fromImage(QImage(image.data, w, h, image.strides[0], QImage.Format.Format_RGB888))
-        self.canvas.setPixmap(pix.scaled(self.canvas.size(), Qt.AspectRatioMode.KeepAspectRatio,
-                                         Qt.TransformationMode.SmoothTransformation))
 
     def run(self, action):
         try:
-            if self.future:
+            if action == self.cancel:
+                self.cancel()
+                return
+            if self.future or self.closed:
                 return
             context_box(self.mask)
+            previous = self.preview
             action()
+            if self.future:
+                self.preview = None
+                self.begin_reveal(previous)
         except Exception as exc:
             self.status.setText(str(exc))
         finally:
+            if not self.closed:
+                self.refresh_actions()
+
+    def begin_reveal(self, previous=None):
+        x, y, r, b = self.selection
+        part = self.base[y:b, x:r]
+        old = previous[y:b, x:r] if previous is not None else part
+        self.overlay.drawing_action = None
+        self.overlay.outline = []
+        self.overlay.redraw(SimpleNamespace(index=self.index, bounds=self.selection), old, part)
+        self.animation.start()
+
+    def animate(self):
+        overlay = self.overlay
+        elapsed = monotonic() - overlay.started
+        if overlay.image_fx and overlay.active and not overlay.image_fx.step(
+            overlay.target(overlay.active.bounds).toRect(), overlay.phase in ("loading", "reveal"),
+        ):
+            overlay.close_image_fx()
+        if overlay.phase == "wave":
+            overlay.tick_wave(elapsed)
+        elif overlay.phase == "fallback_wave" and elapsed >= FALLBACK_WAVE_SECONDS:
+            overlay.transition("pick")
+        elif overlay.phase == "dust" and elapsed >= DUST_SECONDS:
+            overlay.transition("loading")
+        elif overlay.phase == "loading" and self.pending_reveal:
+            self.reveal_patch()
+        elif overlay.phase == "reveal" and (
+            (overlay.image_fx and overlay.image_fx.state == "visible")
+            or (overlay.image_fx is None and elapsed * 1000 >= REVEAL_MS)
+        ):
+            overlay.finish_reveal()
             self.refresh_actions()
+        if overlay.phase in {"pick", "review"}:
+            self.animation.stop()
+        overlay.update()
 
     def before(self):
-        preview = self.preview
-        self.preview = self.base
-        self.draw()
-        self.preview = preview
-        QTimer.singleShot(1200, self.draw)
+        active = self.overlay.active
+        self.set_comparison(self.base)
+        QTimer.singleShot(1200, lambda: self.restore_comparison(active))
+
+    def restore_comparison(self, active):
+        if not self.closed and self.overlay.active is active and self.preview is not None:
+            self.set_comparison(self.preview)
+
+    def set_comparison(self, image):
+        x, y, r, b = self.overlay.active.bounds
+        self.overlay.replacement = _image(image[y:b, x:r])
+        self.overlay.update()
 
     def show_patch(self, patch):
         self.show_preview(np.where(self.mask[:,:,None] > 0, patch, self.base))
 
     def show_preview(self, image, reason=""):
         self.preview = image
-        self.draw()
-        self.status.setText(f"{reason} Chọn Áp dụng để lưu." if reason else "Bản xem trước. Chọn Áp dụng để lưu.")
+        overlay = self.overlay
+        if overlay.phase not in {"dust", "loading"}:
+            self.begin_reveal()
+        x, y, w, h = cv2.boundingRect(np.any(image != self.base, axis=2).astype(np.uint8))
+        a, c, r, b = self.selection
+        bounds = (min(a, x), min(c, y), max(r, x+w), max(b, y+h)) if w else self.selection
+        x, y, r, b = bounds
+        overlay.active = SimpleNamespace(index=self.index, bounds=bounds)
+        overlay.cleaned = _image(self.base[y:b, x:r])
+        overlay.incoming = _image(image[y:b, x:r])
+        if overlay.animating:
+            self.pending_reveal = True
+            self.animation.start()
+        else:
+            overlay.finish_reveal()
+        self.refresh_actions()
+        self.status.setText(f"{reason} Chọn Xác nhận để lưu." if reason else "Bản xem trước. Chọn Xác nhận để lưu.")
+
+    def reveal_patch(self):
+        self.pending_reveal = False
+        overlay = self.overlay
+        if overlay.image_fx and overlay.image_fx.state == "loading":
+            overlay.image_fx.reveal(overlay.incoming)
+        else:
+            overlay.close_image_fx()
+        overlay.transition("reveal")
 
     def pick(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Ảnh đối chiếu", "", "Images (*.png *.jpg *.jpeg *.webp)")
+        path, _ = QFileDialog.getOpenFileName(self.reader, "Ảnh đối chiếu", "", "Images (*.png *.jpg *.jpeg *.webp)")
         if path:
             self.reference = read_rgb(path)
             self.status.setText(Path(path).name)
@@ -280,6 +395,7 @@ class Repair(QDialog):
             try:
                 show(done.result())
             except Exception as exc:
+                self.draw()
                 self.status.setText(str(exc))
             self.refresh_actions()
         path = settings_dir()/"art-search"/(self.job+".result")
@@ -297,12 +413,12 @@ class Repair(QDialog):
         if self.preview is None:
             raise ValueError("Hãy tạo bản xem trước.")
         if not self.old:
-            name, _ = QFileDialog.getSaveFileName(self, "Xuất bản vẽ lại", "trang-ve-lai.png", "PNG (*.png)")
+            name, _ = QFileDialog.getSaveFileName(self.reader, "Xuất bản vẽ lại", "trang-ve-lai.png", "PNG (*.png)")
             if name:
                 if Path(name).resolve() in {Path(p).resolve() for p in self.reader.pages}:
                     raise ValueError("Hãy chọn tệp mới để giữ bản nguồn.")
                 Image.fromarray(self.preview).save(name)
-                self.accept()
+                self.applied()
             return
         old = Path(self.old)
         out = old.with_name(f"{old.stem}.repair-{self.job}.png")
@@ -325,12 +441,32 @@ class Repair(QDialog):
             out.unlink(missing_ok=True)
             out.with_suffix(".lettering.json").unlink(missing_ok=True)
             raise
-        self.accept()
+        self.applied()
 
-    def done(self, result):
+    def applied(self):
+        self.cancel()
+        self.reader.render_page()
+
+    def cancel(self):
+        if self.closed:
+            return
+        self.closed = True
+        self.reader.art_repair = None
+        self.reader.fullscreen_escape.setEnabled(self.reader.fullscreen_state is not None)
         self.timer.stop()
+        self.animation.stop()
         self.pool.shutdown(wait=False, cancel_futures=True)
+        self.overlay.close_wave()
+        self.overlay.close_image_fx()
+        for widget in (self.overlay, self.actions, self.panel):
+            widget.hide()
+            widget.deleteLater()
         folder = settings_dir()/"art-search"
         for ext in (".jpg", ".result"):
-            (folder/(self.job+ext)).unlink(missing_ok=True)
-        super().done(result)
+            path = folder / (self.job + ext)
+            if path.exists():
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+        self.deleteLater()

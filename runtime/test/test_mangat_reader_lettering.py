@@ -6,7 +6,9 @@ import pytest
 
 from manga_translator import rendering
 from manga_translator.config import Config
-from manga_translator.reader_text import ReaderBalloons, accept_padded_ocr, flat_dialogue_cleanup, proposed_ocr_lines
+from manga_translator.reader_text import (
+    ReaderBalloons, accept_padded_ocr, add_dark_dialogue_rooms, flat_dialogue_cleanup, proposed_ocr_lines,
+)
 from manga_translator.rendering.auto_linebreak import _calc_horizontal_layout, _insert_br_by_pixel_budget
 from manga_translator.rendering.rich_text import Paragraph, RichTextDocument, TextRun, TextStyle, ensure_rich_text_document
 from manga_translator.textline_merge import dispatch as merge
@@ -354,11 +356,56 @@ def test_flat_cleanup_keeps_pixels_it_has_not_painted_in_the_repair_mask():
     assert not np.any(applied[:, :13])
 
 
+def test_dark_balloon_recovers_saved_translation_and_preserves_bright_rim():
+    from desktop_qt_ui import mangat_lettering as lettering
+
+    source = np.full((340, 520, 3), 160, np.uint8)
+    cv2.ellipse(source, (180, 130), (90, 73), 0, 0, 360, (250, 250, 250), -1)
+    cv2.ellipse(source, (180, 130), (86, 69), 0, 0, 360, (12, 12, 12), -1)
+    cv2.putText(source, "HELLO", (132, 140), cv2.FONT_HERSHEY_SIMPLEX, .88, (245, 245, 245), 2)
+    region = dialogue_region(0, (130, 113, 92, 30), (176, 128), "XIN CHÀO!", size=20)
+    region.data.update(fg_colors=(245, 245, 245), reader_layout_fallback={
+        "reason": "outside_balloon", "text": "Xin chào!",
+    })
+    block = lettering._text_block(region)
+    bubble_mask = add_dark_dialogue_rooms(source, None, [block])
+    glyphs = np.zeros(source.shape[:2], np.uint8)
+    cv2.fillPoly(glyphs, [np.rint(region.source_lines[0]).astype(np.int32)], 255)
+    clean, _, changed = flat_dialogue_cleanup(source, glyphs, ReaderBalloons(bubble_mask), [block])
+    assert changed.any()
+    assert np.all(clean[changed] == 12)
+
+    page = lettering.LetteringPage(source, source, source, (region,), {})
+    preview = lettering.preview_dialogue(page, region, "white_plain", (245, 245, 245))
+    assert not preview.data["reader_layout_fallback"]
+    x, y, right, bottom = preview.bounds
+    rim = (source[y:bottom, x:right, 0] == 250)
+    assert np.array_equal(preview.pixels[rim], source[y:bottom, x:right][rim])
+    assert np.any(preview.pixels != preview.background)
+
+
 def test_reader_moves_a_layer_to_available_space_inside_the_balloon():
     safe = np.zeros((22, 36), dtype=bool)
     safe[5:17, 20:33] = True
     ink = np.ones((7, 9), dtype=bool)
     assert rendering._reader_ink_position(safe, ink, 4, 6) == (20, 6)
+
+
+def test_reader_rejects_oversized_text_before_allocating_a_layer(monkeypatch):
+    from manga_translator.rendering.text_render import _render
+
+    monkeypatch.setattr(_render, "_build_rich_horizontal_layout", lambda *args: [])
+    monkeypatch.setattr(_render, "_rich_horizontal_layout_geometry",
+                        lambda *args: {"paint_height": 35246, "paint_width": 4578})
+
+    def unexpected_allocation(*args, **kwargs):
+        pytest.fail("A text frame that cannot fit must be rejected before rasterization")
+
+    monkeypatch.setattr(_render.np, "zeros", unexpected_allocation)
+    assert _render.put_text_horizontal(
+        30, "Một lời dẫn dài.", 120, 80, "left", False, (0, 0, 0), None,
+        fit_shape=(80, 120),
+    ) is None
 
 
 @pytest.mark.parametrize(
@@ -377,7 +424,8 @@ def test_reader_retries_compact_dialogue_inside_balloon(monkeypatch, font_limits
                        target_lang='VIN', direction='h')
     region.original_font_size = region.font_size
 
-    def capture(img, region, dst, *args, capture_layer):
+    def capture(img, region, dst, *args, capture_layer, fit_shape):
+        assert fit_shape == safe.shape
         size = region.font_size
         region.dst_points = dst
         capture_layer(np.full((size, 2 * size, 4), 255, dtype=np.uint8), 20, 30)

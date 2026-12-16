@@ -479,6 +479,8 @@ const MTWebBatch = (() => {
     const batch = await read();
     if (batch?.state !== 'running') return;
     let owned;
+    const orderedManhwaBuddy = batch.tabId === undefined && batch.origin === 'https://manhwabuddy.com';
+    let blockedByChapter = false;
     try {
       await closeTab((await chrome.storage.session.get(FOREGROUND))[FOREGROUND], FOREGROUND);
       await chrome.alarms.create(ALARM, {periodInMinutes: 1});
@@ -490,6 +492,10 @@ const MTWebBatch = (() => {
       });
       delete batch.problem;
       for (const entry of batch.chapters) {
+        if (orderedManhwaBuddy && entry.state === 'failed') {
+          blockedByChapter = true;
+          break;
+        }
         if (entry.state !== 'pending') continue;
         if ((await chrome.storage.local.get(PAUSE))[PAUSE] === batch.id) break;
         const captureId = crypto.randomUUID();
@@ -511,6 +517,7 @@ const MTWebBatch = (() => {
           await MT.sendNative({kind: 'browser-capture-stop', captureId}).catch(() => {});
           entry.state = 'failed';
           entry.error = errorText(error);
+          entry.imagePage = error.imagePage;
           entry.imagePermission = error.imagePermission;
           if (entry.guidePages && entry.error.includes('(HTTP 429)')) {
             batch.problem = entry.error;
@@ -518,9 +525,14 @@ const MTWebBatch = (() => {
           }
         }
         await save(batch);
+        if (orderedManhwaBuddy && entry.state === 'failed') {
+          blockedByChapter = true;
+          break;
+        }
         await MT.sleep(600);
       }
-      batch.state = batch.chapters.some(entry => entry.state === 'pending') ? 'paused' : 'done';
+      if (blockedByChapter) batch.problem = 'Đã dừng ở chương lỗi đầu tiên. Tải phần còn lại để thử lại từ chương đó.';
+      batch.state = blockedByChapter || batch.chapters.some(entry => entry.state === 'pending') ? 'paused' : 'done';
     } catch (error) {
       batch.state = 'paused';
       batch.problem = errorText(error);
@@ -548,7 +560,7 @@ const MTWebBatch = (() => {
     return {title: batch.title, origin: batch.origin, state: batch.state, problem: batch.problem,
       counts, total: batch.chapters.length, origins,
       unverified: batch.chapters.filter(row => row.state === 'done' && row.unverifiedTotal).length,
-      failures: failed.slice(0, 5).map(row => ({chapter: row.text, error: row.error})),
+      failures: failed.slice(0, 5).map(row => ({chapter: row.text, number: row.number, page: row.imagePage, error: row.error})),
       progress: progress?.batchId === batch.id ? progress : null,
       pausing: (await chrome.storage.local.get(PAUSE))[PAUSE] === batch.id && batch.state === 'running'};
   }
@@ -587,6 +599,7 @@ const MTWebBatch = (() => {
           if (row.state === 'done') continue;
           row.state = 'pending';
           delete row.error;
+          delete row.imagePage;
           delete row.imagePermission;
         }
         batch.state = 'running';

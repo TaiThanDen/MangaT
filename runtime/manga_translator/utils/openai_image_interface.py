@@ -25,6 +25,12 @@ _IMAGE_API_BACKEND_OPENROUTER = "openrouter"
 _OPENROUTER_DEFAULT_MAX_TOKENS = 2048
 
 
+class ImageEditHTTPError(RuntimeError):
+    def __init__(self, status_code, message):
+        super().__init__(message)
+        self.status_code = status_code
+
+
 async def request_openai_image_with_fallback(
     *,
     session,
@@ -154,11 +160,14 @@ async def request_openai_image_with_fallback(
                 errors.append(f"images/edits HTTP {response.status_code}")
                 continue
 
-            raise RuntimeError(
+            message = (
                 f"{provider_name} request failed at {base_url}/images/edits "
                 f"with status {response.status_code}: "
                 f"{_response_text_preview(response.text)}"
             )
+            if mask_bytes is not None:
+                raise ImageEditHTTPError(response.status_code, message)
+            raise RuntimeError(message)
 
         if interface_name == "images/generations":
             generation_candidates = _build_generation_request_candidates(

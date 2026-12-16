@@ -585,7 +585,10 @@ function renderWebBatch(batch) {
     .filter(Boolean).join(' · ');
   const errors = $('#webBatchErrors');
   errors.hidden = !batch.failures.length;
-  errors.replaceChildren(...batch.failures.map(row => el('li', {textContent: row.chapter + ' · ' + MTLocale.diagnostic(row.error)})));
+  errors.replaceChildren(...batch.failures.map(row => el('li', {textContent: [
+    row.number ? MTLocale.t('Chương ') + row.number : row.chapter,
+    row.page && MTLocale.t('Trang {page}', {page: row.page}), MTLocale.diagnostic(row.error)
+  ].filter(Boolean).join(' · ')})));
   $('#webBatchPause').hidden = !running || batch.pausing;
   $('#webBatchRetry').hidden = running || !pending && !failed;
   $('#webBatchPause').disabled = $('#webBatchRetry').disabled = state.requestingWebBatch;
@@ -777,7 +780,11 @@ async function importFromTab(button, snapshot, readImage, webImages) {
       say(MTLocale.t('Đang gửi ảnh ') + pageNumber + '/' + total + MTLocale.t(' sang MangaT…')), readImage, remoteOrigins);
     say(MTLocale.t('Đã nhập ') + result.pages + MTLocale.t(' ảnh từ tab vào thư viện MangaT.'), 'ok');
   } catch (error) {
-    say(MTLocale.diagnostic(error.message) || MTLocale.t('Không thể gửi ảnh từ tab sang MangaT.'), 'bad');
+    const message = MTLocale.diagnostic(error.message) || MTLocale.t('Không thể gửi ảnh từ tab sang MangaT.');
+    say(error.imagePage ? [
+      snapshot.chapter && MTLocale.t('Chương ') + snapshot.chapter,
+      MTLocale.t('Trang {page}', {page: error.imagePage}), message
+    ].filter(Boolean).join(' · ') : message, 'bad');
   } finally {
     if (readerPosition) {
       await MTMangaPlus.inspect(state.tabId, snapshot, 'restore', readerPosition.top).catch(() => {});

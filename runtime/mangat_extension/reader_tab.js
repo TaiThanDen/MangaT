@@ -400,6 +400,10 @@ const MTReader = (() => {
       }
       if (pepperNumbers.length || viewerNumbers.length) return advertisedTotal;
       const scope = reader || candidateRoot;
+      if (target.manhwaBuddy && reader) {
+        // Count numbered image slots even if their URLs are still missing or the images are hidden.
+        return [...reader.querySelectorAll('img[alt]')].reduce((max, image) => Math.max(max, pageNumber(image) || 0), 0);
+      }
       const slots = new Set([...scope.querySelectorAll('[data-page]')].map(node => node.dataset.page)
         .filter(value => /^[1-9]\d{0,2}$/.test(value)));
       return chapterNodes().reduce((count, node) => {
@@ -499,15 +503,17 @@ const MTReader = (() => {
         } while (!node && onChapter() && performance.now() < deadline);
       }
       const imagePosition = target.viewer && node && position(scrollArea());
-      const readURL = async address => {
+      const readURLOnce = async (address, retry) => {
         try {
           const response = await fetch(address.href, {
-            credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(20000)
+            credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(20000),
+            cache: retry ? 'reload' : 'default'
           });
           if (address.origin === location.origin && [401, 403].includes(response.status)) {
             return {error: 'Trang chưa cấp quyền đọc ảnh. Kiểm tra đăng nhập và quyền đọc chương trong tab.'};
           }
-          if (!response.ok || !response.body) return {error: 'Máy chủ ảnh trả HTTP ' + response.status + '.'};
+          if (!response.ok || !response.body) return {error: 'Máy chủ ảnh trả HTTP ' + response.status + '.',
+            retryable: response.status === 408 || response.status >= 500};
           const stream = response.body.getReader();
           const chunks = [];
           let total = 0;
@@ -523,8 +529,17 @@ const MTReader = (() => {
             await stream.cancel().catch(() => {});
           }
           return {blob: new Blob(chunks)};
-        } catch {
+        } catch (error) {
+          if (error.name === 'TimeoutError') return {error: 'Hết thời gian tải ảnh.', retryable: true};
           return {error: 'Trình duyệt không đọc được ảnh này từ trang.'};
+        }
+      };
+      const readURL = async address => {
+        for (let attempt = 0; ; attempt++) {
+          const result = await readURLOnce(address, attempt > 0);
+          if (!result.retryable || attempt >= 2 || !onChapter()) return result;
+          await pause(500 * (attempt + 1));
+          if (!onChapter()) return result;
         }
       };
       const exportPage = async () => {
